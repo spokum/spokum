@@ -617,6 +617,7 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
         <button class="banner-edit" data-banner>${icon('image', 14)} Баннер</button>
       </div>
       <div class="profile-body" style="text-align:center">
+      ${root.dataset.page === 'profile' ? '<div class="studio-profile-identity">' : ''}
       <div style="display:flex;justify-content:center;position:relative">
         ${auraCol ? `<div aria-hidden="true" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,${auraCol}66 0%,${auraCol}00 70%);pointer-events:none"></div>` : ''}
         <div style="position:relative;z-index:1">${avatar(fresh, 88)}</div>
@@ -634,6 +635,7 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
       <div style="display:flex;justify-content:center;margin-top:12px">
         <span class="mood-tag" style="${moodStyle(fresh.mood)}"><i class="mood-dot"></i>${esc(mood.label)}</span>
       </div>
+      ${root.dataset.page === 'profile' ? '</div>' : ''}
       <div class="stat-grid" style="margin-top:16px">
         <div class="stat"><div class="v">${fresh.posts}</div><div class="k">постов</div></div>
         <div class="stat"><div class="v">${fresh.likes}</div><div class="k">лайков собрано</div></div>
