@@ -3,7 +3,7 @@ import { el, esc, plural } from './util.js';
 import { icon, logoMark, setLogoSource, solidIcon } from './icons.js';
 import { toast, openSheet } from './ui.js';
 import { renderAuth } from './views/auth.js';
-import { buildStudio, openStudioAppearance, updateStudioAccount, wantsStudio } from './studio.js?v=studio1';
+import { buildStudio, openStudioAppearance, updateStudioAccount, wantsStudio } from './studio.js?v=studio2';
 
 const TABS = [
   ['feed', 'Лента', 'feed'],
@@ -17,10 +17,10 @@ const TABS = [
 const views = {
   feed: () => import('./views/feed.js?v=studio1'),
   videos: () => import('./views/videos.js?v=20261123'),
-  chats: () => import('./views/chats.js?v=20261123'),
-  games: () => import('./views/games.js?v=20261123'),
-  settings: () => import('./views/settings.js?v=20261123'),
-  profile: () => import('./views/profile.js?v=studio1')
+  chats: () => import('./views/chats.js?v=studio2'),
+  games: () => import('./views/games.js?v=studio2'),
+  settings: () => import('./views/settings.js?v=studio2'),
+  profile: () => import('./views/profile.js?v=studio2')
 };
 
 const root = document.getElementById('app');

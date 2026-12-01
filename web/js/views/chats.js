@@ -10,12 +10,14 @@ let listRoot = null;
 
 export async function render(root) {
   listRoot = root;
+  const studio = root.dataset.page === 'chats';
   root.innerHTML = `
     <div class="topbar">
       <div><h1>Чаты</h1><p class="sub">Разговоры без шума</p></div>
       <div class="spacer"></div>
       <button class="btn btn-icon" data-new title="Создать">${icon('plus', 18)}</button>
     </div>
+    ${studio ? '<div class="studio-chat-layout"><section class="studio-chat-list" aria-label="Диалоги">' : ''}
     <div class="row" style="margin-bottom:12px">
       <div class="grow" style="position:relative">
         <input class="input" data-search placeholder="Поиск людей по @юзернейму или словам" style="padding-left:42px">
@@ -25,7 +27,8 @@ export async function render(root) {
     <button class="card list-item" data-random-chat style="margin-bottom:12px;padding:14px">${icon('users', 20)}<div class="grow"><div class="strong small">Случайный собеседник</div><div class="tiny muted">Анонимный чат 1-на-1</div></div>${icon('forward', 16)}</button>
     <div data-results></div>
     <div data-channels style="margin-bottom:12px"></div>
-    <div class="col chat-tg chat-list" data-list style="gap:2px"></div>`;
+    <div class="col chat-tg chat-list" data-list style="gap:2px"></div>
+    ${studio ? '</section><section class="studio-chat-pane" data-chat-pane aria-label="Переписка"><p class="studio-chat-empty">Выберите диалог</p></section></div>' : ''}`;
 
   root.querySelector('[data-new]').onclick = openCreate;
   root.querySelector('[data-random-chat]').onclick = async () => {
@@ -207,7 +210,9 @@ function openCreate() {
 }
 
 export async function openChat(chatId) {
+  const signedIn = state.user?.id;
   const { chats } = await api.chats();
+  if (state.user?.id !== signedIn) return;
   const chat = chats.find((c) => c.id === chatId);
   if (!chat) return toast('Чат не найден', 'err');
 
@@ -237,7 +242,14 @@ export async function openChat(chatId) {
         <button class="btn btn-primary btn-icon chat-tg-send" data-send>${icon('send', 18)}</button>
       </div>
     </div>`);
-  document.body.appendChild(view);
+  const pane = document.querySelector('.studio [data-chat-pane]');
+  if (pane && matchMedia('(min-width: 760px)').matches) {
+    pane.querySelector('.chat-view [data-back]')?.click();
+    view.classList.add('studio-chat-view');
+    pane.appendChild(view);
+  } else {
+    document.body.appendChild(view);
+  }
 
   const body = view.querySelector('[data-body]');
   const input = view.querySelector('[data-input]');
@@ -287,28 +299,29 @@ export async function openChat(chatId) {
     api.markRead(chatId);
   };
   await draw();
-
+  if (!view.isConnected) return;
   const refresh = () => draw();
   window.addEventListener('spokum:message', refresh);
-  const observer = new MutationObserver(() => {
-    if (!document.body.contains(view)) {
-      window.removeEventListener('spokum:message', refresh);
-      observer.disconnect();
-    }
-  });
-  observer.observe(document.body, { childList: true });
 
   let replyTarget = null;
   const replyBar = el('<div class="row between" data-reply-bar style="display:none;padding:6px 14px;background:var(--bg-2);align-items:center;gap:8px"><div class="tiny muted" data-reply-text style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div><button class="btn btn-sm" data-reply-cancel style="padding:2px 8px">x</button></div>');
   view.querySelector('.chat-foot').insertAdjacentElement('beforebegin', replyBar);
   replyBar.querySelector('[data-reply-cancel]').onclick = () => { replyTarget = null; replyBar.style.display = 'none'; };
-  window.addEventListener('spokum:replyMessage', (e) => {
+  const replyToMessage = (e) => {
     replyTarget = e.detail;
     replyBar.style.display = 'flex';
     const txt = replyTarget.body || replyTarget.kind || 'сообщение';
     replyBar.querySelector('[data-reply-text]').textContent = 'Ответ: ' + (txt.length > 40 ? txt.slice(0, 40) + '...' : txt);
     input.focus();
+  };
+  window.addEventListener('spokum:replyMessage', replyToMessage);
+  const observer = new MutationObserver(() => {
+    if (view.isConnected) return;
+    window.removeEventListener('spokum:message', refresh);
+    window.removeEventListener('spokum:replyMessage', replyToMessage);
+    observer.disconnect();
   });
+  observer.observe(document.body, { childList: true, subtree: !!pane });
 
   const send = async (payload) => {
     if (isOffline()) return toast('Нет интернета, сообщение не уйдёт', 'err');
