@@ -94,10 +94,10 @@ export function buildStudio(user, tabs, openTab, changeLayout) {
   </div>`);
   updateStudioAccount(frame, user);
   const actions = {
-    search: async () => (await import('./views/search.js?v=20261123')).openSearch(),
+    search: async () => (await import('./views/search.js?v=profile3')).openSearch(),
     notifications: async () => (await import('./views/notifications.js?v=20261123')).openNotifications(),
-    gifts: async () => (await import('./views/gifts.js?v=20261123')).openMyGifts(user.id, true),
-    wallet: async () => (await import('./views/gifts.js?v=20261123')).openWallet(),
+    gifts: async () => (await import('./views/gifts.js?v=profile3')).openMyGifts(user.id, true),
+    wallet: async () => (await import('./views/gifts.js?v=profile3')).openWallet(),
     appearance: () => openStudioAppearance(user, changeLayout, true)
   };
   frame.querySelectorAll('[data-tab], [data-go]').forEach((button) => {
