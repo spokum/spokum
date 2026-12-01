@@ -3,6 +3,7 @@ import { el, esc, plural } from './util.js';
 import { icon, logoMark, setLogoSource, solidIcon } from './icons.js';
 import { toast, openSheet } from './ui.js';
 import { renderAuth } from './views/auth.js';
+import { buildStudio, openStudioAppearance, updateStudioAccount, wantsStudio } from './studio.js?v=studio1';
 
 const TABS = [
   ['feed', 'Лента', 'feed'],
@@ -14,16 +15,27 @@ const TABS = [
 ];
 
 const views = {
-  feed: () => import('./views/feed.js?v=20261123'),
+  feed: () => import('./views/feed.js?v=studio1'),
   videos: () => import('./views/videos.js?v=20261123'),
   chats: () => import('./views/chats.js?v=20261123'),
   games: () => import('./views/games.js?v=20261123'),
   settings: () => import('./views/settings.js?v=20261123'),
-  profile: () => import('./views/profile.js?v=20261123')
+  profile: () => import('./views/profile.js?v=studio1')
 };
 
 const root = document.getElementById('app');
 let shell = null;
+const SILVER_PROFILE_ID = 'a86a856e-5c8d-4bca-9637-176b3d673baf';
+
+function canUseStudio(user = state.user) {
+  return !sessionPending && api.mode === 'supabase' &&
+    window.SPOKUM_SUPABASE_URL === 'https://api.spokum.ru' && user?.id === SILVER_PROFILE_ID;
+}
+
+function changeLayout() {
+  buildShell();
+  openTab(state.tab || 'feed');
+}
 let socket = null;
 
 const LOGO_FILES = ['logo.png', 'logo.jpg', 'logo.jpeg', 'logo.webp', 'logo.svg'];
@@ -261,7 +273,7 @@ async function bringBackSession() {
     networkBar();
     setUser(user);
     announcePremium(user);
-    openTab(state.tab || 'feed');
+    changeLayout();
     return;
   }
   if (api.sessionGone?.() !== false) {
@@ -452,6 +464,15 @@ async function askJournal() {
 }
 
 function buildShell() {
+  const studio = canUseStudio() && wantsStudio(state.user);
+  const html = document.documentElement;
+  html.toggleAttribute('data-studio', studio);
+  if (!studio) delete html.dataset.studioTheme;
+  if (studio) {
+    shell = buildStudio(state.user, TABS, openTab, changeLayout);
+    root.replaceChildren(shell);
+    return;
+  }
   shell = el(`
     <div>
       <main class="shell" data-view></main>
@@ -518,26 +539,56 @@ export async function refreshUser() {
 }
 
 async function openTab(tab) {
+  if (!Object.hasOwn(views, tab) || !shell?.isConnected) return;
   state.tab = tab;
   window.__spokum = { openTab };
-  const host = shell.querySelector('[data-view]');
+  const frame = shell;
+  const studio = frame.classList.contains('studio');
+  const main = frame.querySelector('[data-view]');
+  const host = studio ? el(`<div class="studio-page" data-page="${tab}"></div>`) : main;
+  if (studio) {
+    host.innerHTML = '<p class="muted" role="status">Загрузка…</p>';
+    main.replaceChildren(host);
+    window.scrollTo({ top: 0 });
+    for (const button of frame.querySelectorAll('[data-tab]')) {
+      const current = button.dataset.tab === tab;
+      button.classList.toggle('active', current);
+      if (current) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
+  }
   if (state.user && navigator.onLine) {
     const { loadStories } = await import('./views/stories.js?v=20261123');
     await Promise.race([loadStories(), new Promise((done) => setTimeout(done, 4000))]);
   }
-  shell.querySelectorAll('[data-tab]').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
+  if (!host.isConnected || frame !== shell || state.tab !== tab) return;
+  if (!studio) frame.querySelectorAll('[data-tab]').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
   host.scrollTop = 0;
   window.scrollTo({ top: 0 });
   host.innerHTML = '';
   try {
     const module = await views[tab]();
+    if (!host.isConnected || state.tab !== tab) return;
     await module.render(host);
+    if (tab === 'settings' && canUseStudio() && host.isConnected && state.tab === tab) {
+      const appearance = el('<button class="btn" type="button">Оформление беты</button>');
+      appearance.onclick = () => {
+        if (canUseStudio()) openStudioAppearance(state.user, changeLayout, studio);
+      };
+      host.querySelector('.topbar')?.append(appearance);
+    }
   } catch (error) {
-    host.innerHTML = `<div class="empty">${error.message}</div>`;
+    if (studio) {
+      host.replaceChildren(el('<div class="empty" role="alert">Не удалось открыть раздел. <button class="btn" type="button">Повторить</button></div>'));
+      host.querySelector('button').onclick = () => openTab(tab);
+    } else {
+      host.innerHTML = `<div class="empty">${esc(error.message)}</div>`;
+    }
   }
+  if (!host.isConnected || frame !== shell || state.tab !== tab) return;
   try {
     const bell = await import('./views/notifications.js?v=20261123');
-    bell.mountBell(host, tab);
+    if (!studio) bell.mountBell(host, tab);
     if (Date.now() - bellAt > 20000) {
       bellAt = Date.now();
       bell.refreshBell();
@@ -689,7 +740,15 @@ setInterval(() => {
   refreshUser();
 }, 120000);
 subscribe((event) => {
-  if (event === 'user') applyAppearance(state.user);
+  if (event !== 'user') return;
+  applyAppearance(state.user);
+  if (!canUseStudio()) {
+    delete document.documentElement.dataset.studio;
+    delete document.documentElement.dataset.studioTheme;
+    if (state.user && shell?.isConnected && shell.classList.contains('studio')) changeLayout();
+  } else if (shell?.isConnected && shell.classList.contains('studio')) {
+    updateStudioAccount(shell, state.user);
+  }
 });
 
 boot();

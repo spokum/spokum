@@ -218,17 +218,18 @@ async function loadAnnouncements(root) {
 
 function renderComposer(root) {
   const host = root.querySelector('[data-composer]');
+  const studio = root.dataset.page === 'feed';
   if (!state.user) {
     host.innerHTML = '';
     return;
   }
   const card = el(`
     <div class="card composer">
-      <div class="day-theme">${icon('spark', 13)}<span>${esc(dayTheme()[0])}</span></div>
+      ${studio ? '<label class="studio-compose-label" for="studio-post">Новая запись</label>' : `<div class="day-theme">${icon('spark', 13)}<span>${esc(dayTheme()[0])}</span></div>`}
       <div class="row" style="align-items:flex-start">
         ${avatar(state.user, 40)}
         <div class="grow" style="position:relative;min-width:0">
-          <textarea class="textarea" maxlength="${isPremium(state.user) ? 5000 : 2000}" placeholder="${esc(dayTheme()[1])}"></textarea>
+          <textarea class="textarea" ${studio ? 'id="studio-post"' : ''} maxlength="${isPremium(state.user) ? 5000 : 2000}" placeholder="${studio ? '' : esc(dayTheme()[1])}"></textarea>
           <div class="mention-list" data-mention-list hidden></div>
         </div>
       </div>
