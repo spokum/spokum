@@ -28,8 +28,8 @@ export function giftShelf(gifts) {
 function giftDetails(gift, closeLabel) {
   const sender = gift.from?.displayName || (gift.from?.username && '@' + gift.from.username) || 'Не указан';
   const date = gift.createdAt ? fullDate(gift.createdAt) : 'Не указана';
-  return el(`<div class="studio-gift-detail">
-    <figure class="studio-gift-figure">
+  return el(`<div class="col studio-gift-detail">
+    <figure class="card col center studio-gift-figure" style="margin:0;align-items:center">
       ${giftArt(gift, 108)}
       <figcaption>№ ${esc(gift.id)}</figcaption>
     </figure>
@@ -218,9 +218,13 @@ export async function openMyGifts(userId, editable) {
     body.innerHTML = '<div class="col" data-list style="gap:8px"></div>';
     const list = body.querySelector('[data-list]');
     gifts.forEach((gift) => {
-      const card = el(`<div class="card" style="padding:12px">
-        ${studio ? `<button type="button" class="studio-gift-open" data-open-gift>
-          ${giftArt(gift, 46)}<span><strong>${esc(gift.title)}</strong><small>№ ${esc(gift.id)}${gift.pinned ? ' · На витрине' : ''}</small></span>
+      const card = el(`<div class="card" style="padding:${studio ? 4 : 12}px">
+        ${studio ? `<button type="button" class="list-item row studio-gift-open" style="width:100%;text-align:left;gap:12px" data-open-gift>
+          ${giftArt(gift, 42)}
+          <span class="col grow" style="gap:3px;min-width:0">
+            <strong class="small">${esc(gift.title)}</strong>
+            <small class="tiny muted">№ ${esc(gift.id)}${gift.pinned ? ' · На витрине' : ''}</small>
+          </span>
         </button>` : `<div class="row" style="gap:11px">
           ${giftArt(gift, 46)}
           <div class="grow" style="min-width:0">
@@ -229,7 +233,7 @@ export async function openMyGifts(userId, editable) {
             ${gift.note ? `<div class="tiny" style="margin-top:4px">«${esc(gift.note)}»</div>` : ''}
           </div>
         </div>`}
-        ${editable ? `<div class="row" style="gap:8px;margin-top:10px">
+        ${editable ? `<div class="row studio-gift-actions" style="gap:8px;flex-wrap:wrap;${studio ? 'display:none' : 'margin-top:10px'}" data-gift-actions>
           <button class="btn btn-sm grow" data-pin>${icon(gift.pinned ? 'close' : 'star', 15)} ${gift.pinned ? 'Убрать' : 'На витрину'}</button>
           <button class="btn btn-sm grow" data-sell>${icon('coin', 15)} Продать за ${Math.max(1, Math.floor((gift.price * 70) / 100))}</button>
         </div>` : ''}
@@ -238,8 +242,17 @@ export async function openMyGifts(userId, editable) {
       if (open) open.onclick = () => {
         const details = giftDetails(gift, 'К списку подарков');
         const back = details.querySelector('[data-gift-close]');
+        const actions = card.querySelector('[data-gift-actions]');
+        if (actions) {
+          actions.style.display = '';
+          back.before(actions);
+        }
         body.replaceChildren(details);
         back.onclick = () => {
+          if (actions) {
+            actions.style.display = 'none';
+            card.append(actions);
+          }
           body.replaceChildren(list);
           open.focus();
         };

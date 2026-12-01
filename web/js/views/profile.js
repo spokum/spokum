@@ -980,14 +980,14 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
   api.gifts?.(fresh.id).then(async ({ gifts }) => {
     const shelf = body.querySelector('[data-my-shelf]');
     if (!shelf || !gifts?.length) return;
-    const { giftShelf, renderGiftShelf } = await import('./gifts.js?v=profile3');
+    const { giftShelf, renderGiftShelf } = await import('./gifts.js?v=profile4');
     if (studio) {
       renderGiftShelf(shelf, gifts, fresh.id, true);
       return;
     }
     shelf.innerHTML = giftShelf(gifts);
     shelf.onclick = async () => {
-      const { openMyGifts } = await import('./gifts.js?v=profile3');
+      const { openMyGifts } = await import('./gifts.js?v=profile4');
       openMyGifts(fresh.id, true);
     };
   }).catch(() => {});
@@ -1090,16 +1090,16 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
   });
   for (const button of body.querySelectorAll('[data-gifts], [data-profile-gifts]')) {
     button.onclick = async () => {
-      const { openMyGifts } = await import('./gifts.js?v=profile3');
+      const { openMyGifts } = await import('./gifts.js?v=profile4');
       openMyGifts(fresh.id, true);
     };
   }
   body.querySelector('[data-shop]')?.addEventListener('click', async () => {
-    const { openGiftShop } = await import('./gifts.js?v=profile3');
+    const { openGiftShop } = await import('./gifts.js?v=profile4');
     openGiftShop(null, () => openProfile());
   });
   body.querySelector('[data-wallet]')?.addEventListener('click', async () => {
-    const { openWallet } = await import('./gifts.js?v=profile3');
+    const { openWallet } = await import('./gifts.js?v=profile4');
     openWallet();
   });
   body.querySelector('[data-notes]').onclick = async () => {
@@ -1860,7 +1860,7 @@ export async function openProfile(username) {
     {
       try {
         const { gifts } = await api.gifts(user.id);
-        const { giftShelf, renderGiftShelf } = await import('./gifts.js?v=profile3');
+        const { giftShelf, renderGiftShelf } = await import('./gifts.js?v=profile4');
         const shelf = body.querySelector('[data-shelf]');
         if (shelf && document.documentElement.hasAttribute('data-studio')) renderGiftShelf(shelf, gifts, user.id, false);
         else if (shelf) shelf.innerHTML = giftShelf(gifts);
@@ -1929,11 +1929,11 @@ export async function openProfile(username) {
     }
 
     body.querySelector('[data-gift]')?.addEventListener('click', async () => {
-      const { openGiftShop } = await import('./gifts.js?v=profile3');
+      const { openGiftShop } = await import('./gifts.js?v=profile4');
       openGiftShop(user, () => openProfile(username));
     });
     body.querySelector('[data-their-gifts]')?.addEventListener('click', async () => {
-      const { openMyGifts } = await import('./gifts.js?v=profile3');
+      const { openMyGifts } = await import('./gifts.js?v=profile4');
       openMyGifts(user.id, false);
     });
     body.querySelector('[data-info]')?.addEventListener('click', async () => {
