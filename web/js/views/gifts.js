@@ -1,5 +1,5 @@
 import { api, state, setUser } from '../store.js';
-import { el, esc, timeAgo } from '../util.js';
+import { el, esc, fullDate, timeAgo } from '../util.js';
 import { icon } from '../icons.js';
 import { openSheet, toast, emptyState, confirmSheet, avatar } from '../ui.js';
 
@@ -23,6 +23,52 @@ export function giftShelf(gifts) {
   return `<div class="gift-shelf">${shown
     .map((gift) => `<span class="gift-slot" title="${esc(gift.title)}${gift.from ? ' от ' + esc(gift.from.displayName) : ''}">${giftArt(gift, 38)}</span>`)
     .join('')}${rest > 0 ? `<span class="gift-more">+${rest}</span>` : ''}</div>`;
+}
+
+function giftDetails(gift, closeLabel) {
+  const sender = gift.from?.displayName || (gift.from?.username && '@' + gift.from.username) || 'Не указан';
+  const date = gift.createdAt ? fullDate(gift.createdAt) : 'Не указана';
+  return el(`<div class="studio-gift-detail">
+    <figure class="studio-gift-figure">
+      ${giftArt(gift, 108)}
+      <figcaption>№ ${esc(gift.id)}</figcaption>
+    </figure>
+    <dl class="studio-gift-facts">
+      <div><dt>От</dt><dd>${esc(sender)}</dd></div>
+      <div><dt>Когда</dt><dd>${esc(date)}</dd></div>
+      <div><dt>Подарок</dt><dd>${esc(gift.title)}</dd></div>
+      ${gift.note ? `<div><dt>Подпись</dt><dd>${esc(gift.note)}</dd></div>` : ''}
+    </dl>
+    <button class="btn" type="button" data-gift-close>${closeLabel}</button>
+  </div>`);
+}
+
+export function renderGiftShelf(host, gifts, ownerId, editable) {
+  if (!gifts?.length) {
+    host.replaceChildren();
+    return;
+  }
+  const pinned = gifts.filter((gift) => gift.pinned);
+  const shown = (pinned.length ? pinned : gifts).slice(0, 6);
+  const shelf = el('<div class="gift-shelf studio-gift-shelf" role="group" aria-label="Подарки"></div>');
+  for (const gift of shown) {
+    const button = el(`<button class="gift-slot" type="button" aria-label="${esc(gift.title)}">${giftArt(gift, 42)}</button>`);
+    button.onclick = () => {
+      const details = giftDetails(gift, 'Закрыть');
+      const done = details.querySelector('[data-gift-close]');
+      const sheet = openSheet('Подарок', details, { onClose: () => button.focus() });
+      done.onclick = () => sheet.close();
+      done.focus();
+    };
+    shelf.appendChild(button);
+  }
+  const remaining = gifts.length - shown.length;
+  if (remaining > 0) {
+    const more = el(`<button class="btn btn-sm" type="button" aria-label="Все подарки">+${remaining}</button>`);
+    more.onclick = () => openMyGifts(ownerId, editable);
+    shelf.appendChild(more);
+  }
+  host.replaceChildren(shelf);
 }
 
 async function refreshCoins() {
@@ -154,6 +200,7 @@ export async function openGiftShop(target, done) {
 export async function openMyGifts(userId, editable) {
   const body = el('<div class="col" style="gap:10px"><div class="card" style="height:120px;opacity:.3"></div></div>');
   const sheet = openSheet(editable ? 'Мои подарки' : 'Подарки', body);
+  const studio = document.documentElement.hasAttribute('data-studio');
 
   const draw = async () => {
     let gifts = [];
@@ -172,19 +219,32 @@ export async function openMyGifts(userId, editable) {
     const list = body.querySelector('[data-list]');
     gifts.forEach((gift) => {
       const card = el(`<div class="card" style="padding:12px">
-        <div class="row" style="gap:11px">
+        ${studio ? `<button type="button" class="studio-gift-open" data-open-gift>
+          ${giftArt(gift, 46)}<span><strong>${esc(gift.title)}</strong><small>№ ${esc(gift.id)}${gift.pinned ? ' · На витрине' : ''}</small></span>
+        </button>` : `<div class="row" style="gap:11px">
           ${giftArt(gift, 46)}
           <div class="grow" style="min-width:0">
             <div class="row" style="gap:6px"><span class="strong small truncate">${esc(gift.title)}</span>${gift.pinned ? '<span class="pill good">на витрине</span>' : ''}</div>
             <div class="tiny muted">${gift.from ? 'от ' + esc(gift.from.displayName) : 'от неизвестного'} · ${esc(timeAgo(gift.createdAt))}</div>
             ${gift.note ? `<div class="tiny" style="margin-top:4px">«${esc(gift.note)}»</div>` : ''}
           </div>
-        </div>
+        </div>`}
         ${editable ? `<div class="row" style="gap:8px;margin-top:10px">
           <button class="btn btn-sm grow" data-pin>${icon(gift.pinned ? 'close' : 'star', 15)} ${gift.pinned ? 'Убрать' : 'На витрину'}</button>
           <button class="btn btn-sm grow" data-sell>${icon('coin', 15)} Продать за ${Math.max(1, Math.floor((gift.price * 70) / 100))}</button>
         </div>` : ''}
       </div>`);
+      const open = card.querySelector('[data-open-gift]');
+      if (open) open.onclick = () => {
+        const details = giftDetails(gift, 'К списку подарков');
+        const back = details.querySelector('[data-gift-close]');
+        body.replaceChildren(details);
+        back.onclick = () => {
+          body.replaceChildren(list);
+          open.focus();
+        };
+        back.focus();
+      };
       card.querySelector('[data-pin]')?.addEventListener('click', async () => {
         try {
           await api.pinGift(gift.id, !gift.pinned);

@@ -474,6 +474,20 @@ function dayWordChip(user) {
   return `<div style="display:flex;justify-content:center;margin-top:8px"><span class="day-word">${icon('spark', 13)} ${esc(user.dayWord)}</span></div>`;
 }
 
+function profileIdentifiers(user) {
+  const aliases = (user.aliases || []).map((name) => '@' + name);
+  const numbers = (user.collectionNumbers || []).map(formatCollectionNumber);
+  const group = (label, main, extra) => `<div class="studio-profile-id">
+    <strong dir="ltr">${esc(main)}</strong>
+    ${extra.length ? `<span class="studio-profile-also">Также ${extra.map((item) => `<bdi>${esc(item)}</bdi>`).join(', ')}</span>` : ''}
+    <span class="studio-profile-label">${label}</span>
+  </div>`;
+  return `<div class="studio-profile-ids">
+    ${group('Имя пользователя', '@' + user.username, aliases)}
+    ${numbers.length ? group('Номер', numbers[0], numbers.slice(1)) : ''}
+  </div>`;
+}
+
 function formatCollectionNumber(value) {
   const digits = String(value || '').replace(/\D/g, '');
   return digits.length === 11 ? `+${digits.slice(0, 3)} ${digits.slice(3, 7)} ${digits.slice(7)}` : String(value || '');
@@ -626,9 +640,9 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
       <div class="row" style="justify-content:center;gap:6px;margin-top:14px">
         <span class="strong" style="font-size:20px">${esc(fresh.displayName)}</span>${badges(fresh)}
       </div>
-      <div class="small muted" style="margin-top:2px">@${esc(fresh.username)}</div>
+      ${document.documentElement.hasAttribute('data-studio') ? profileIdentifiers(fresh) : `<div class="small muted" style="margin-top:2px">@${esc(fresh.username)}</div>
       ${Array.isArray(fresh.aliases) && fresh.aliases.length ? `<div class="tiny muted" style="margin-top:3px">Также: ${fresh.aliases.map((name) => `@${esc(name)}`).join(', ')}</div>` : ''}
-      ${Array.isArray(fresh.collectionNumbers) && fresh.collectionNumbers.length ? `<div class="tiny muted" style="margin-top:3px">Номер: ${fresh.collectionNumbers.map(formatCollectionNumber).map(esc).join(' · ')}</div>` : ''}
+      ${Array.isArray(fresh.collectionNumbers) && fresh.collectionNumbers.length ? `<div class="tiny muted" style="margin-top:3px">Номер: ${fresh.collectionNumbers.map(formatCollectionNumber).map(esc).join(' · ')}</div>` : ''}`}
       <div data-pinned-achv style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:8px;min-height:0"></div>
       <div class="tiny muted" data-status-line style="margin-top:4px;line-height:1.4;min-height:0"></div>
       ${fresh.bio ? `<p class="small" style="margin:12px 0 0;line-height:1.5">${formatBio(fresh.bio)}</p>` : ''}
@@ -664,6 +678,7 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
         <button class="btn grow" data-visitors>${icon('users', 17)} Гости профиля <span class="pill" data-visitors-count style="margin-left:4px">0</span></button>
       </div>
       <div data-my-shelf></div>
+      ${studio ? '<button class="btn" type="button" data-profile-gifts>Подарки</button>' : ''}
       <div data-likes></div>
       ${isPremium(fresh) ? `<div class="row" style="margin-top:8px;gap:8px">
         <button class="btn grow" data-story>${icon('play', 17)} Добавить историю</button>
@@ -965,10 +980,14 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
   api.gifts?.(fresh.id).then(async ({ gifts }) => {
     const shelf = body.querySelector('[data-my-shelf]');
     if (!shelf || !gifts?.length) return;
-    const { giftShelf } = await import('./gifts.js?v=20261120');
+    const { giftShelf, renderGiftShelf } = await import('./gifts.js?v=profile3');
+    if (studio) {
+      renderGiftShelf(shelf, gifts, fresh.id, true);
+      return;
+    }
     shelf.innerHTML = giftShelf(gifts);
     shelf.onclick = async () => {
-      const { openMyGifts } = await import('./gifts.js?v=20261120');
+      const { openMyGifts } = await import('./gifts.js?v=profile3');
       openMyGifts(fresh.id, true);
     };
   }).catch(() => {});
@@ -1069,16 +1088,18 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
     const { openPixelBattle } = await import('./pixel-battle.js?v=20261123');
     openPixelBattle();
   });
-  body.querySelector('[data-gifts]')?.addEventListener('click', async () => {
-    const { openMyGifts } = await import('./gifts.js?v=20261120');
-    openMyGifts(state.user.id, true);
-  });
+  for (const button of body.querySelectorAll('[data-gifts], [data-profile-gifts]')) {
+    button.onclick = async () => {
+      const { openMyGifts } = await import('./gifts.js?v=profile3');
+      openMyGifts(fresh.id, true);
+    };
+  }
   body.querySelector('[data-shop]')?.addEventListener('click', async () => {
-    const { openGiftShop } = await import('./gifts.js?v=20261120');
+    const { openGiftShop } = await import('./gifts.js?v=profile3');
     openGiftShop(null, () => openProfile());
   });
   body.querySelector('[data-wallet]')?.addEventListener('click', async () => {
-    const { openWallet } = await import('./gifts.js?v=20261120');
+    const { openWallet } = await import('./gifts.js?v=profile3');
     openWallet();
   });
   body.querySelector('[data-notes]').onclick = async () => {
@@ -1785,9 +1806,9 @@ export async function openProfile(username) {
         <div class="row" style="justify-content:center;gap:6px;margin-top:14px">
           <span class="strong" style="font-size:19px">${esc(user.displayName)}</span>${badges(user)}
         </div>
-        <div class="small muted">@${esc(user.username)}</div>
+        ${document.documentElement.hasAttribute('data-studio') ? profileIdentifiers(user) : `<div class="small muted">@${esc(user.username)}</div>
         ${Array.isArray(user.aliases) && user.aliases.length ? `<div class="tiny muted" style="margin-top:3px">Также: ${user.aliases.map((name) => `@${esc(name)}`).join(', ')}</div>` : ''}
-        ${Array.isArray(user.collectionNumbers) && user.collectionNumbers.length ? `<div class="tiny muted" style="margin-top:3px">Номер: ${user.collectionNumbers.map(formatCollectionNumber).map(esc).join(' · ')}</div>` : ''}
+        ${Array.isArray(user.collectionNumbers) && user.collectionNumbers.length ? `<div class="tiny muted" style="margin-top:3px">Номер: ${user.collectionNumbers.map(formatCollectionNumber).map(esc).join(' · ')}</div>` : ''}`}
         ${user.isModerator ? `<div style="display:flex;justify-content:center;margin-top:8px"><span class="rank-pill">${icon('shield', 13)}<span>${esc(rankName(user))}</span></span></div>` : ''}
         <div data-shelf></div>
         <div data-likes></div>
@@ -1839,9 +1860,10 @@ export async function openProfile(username) {
     {
       try {
         const { gifts } = await api.gifts(user.id);
-        const { giftShelf } = await import('./gifts.js?v=20261120');
+        const { giftShelf, renderGiftShelf } = await import('./gifts.js?v=profile3');
         const shelf = body.querySelector('[data-shelf]');
-        if (shelf) shelf.innerHTML = giftShelf(gifts);
+        if (shelf && document.documentElement.hasAttribute('data-studio')) renderGiftShelf(shelf, gifts, user.id, false);
+        else if (shelf) shelf.innerHTML = giftShelf(gifts);
       } catch {}
       drawShelf(body, user, false);
     }
@@ -1907,11 +1929,11 @@ export async function openProfile(username) {
     }
 
     body.querySelector('[data-gift]')?.addEventListener('click', async () => {
-      const { openGiftShop } = await import('./gifts.js?v=20261120');
+      const { openGiftShop } = await import('./gifts.js?v=profile3');
       openGiftShop(user, () => openProfile(username));
     });
     body.querySelector('[data-their-gifts]')?.addEventListener('click', async () => {
-      const { openMyGifts } = await import('./gifts.js?v=20261120');
+      const { openMyGifts } = await import('./gifts.js?v=profile3');
       openMyGifts(user.id, false);
     });
     body.querySelector('[data-info]')?.addEventListener('click', async () => {

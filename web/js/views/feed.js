@@ -115,7 +115,7 @@ export async function render(root) {
   const query = root.querySelector('[data-query]');
   root.querySelector('[data-search-toggle]').onclick = () => {
     if (state.user?.username  && api.searchAll) {
-      import('./search.js?v=20261123').then(({ openSearch }) => openSearch());
+      import('./search.js?v=profile3').then(({ openSearch }) => openSearch());
       return;
     }
     searchBox.hidden = !searchBox.hidden;
@@ -434,7 +434,7 @@ function renderComposer(root) {
       <span class="grow"><span class="small strong">${esc(mode.title)}</span><br><span class="tiny muted">${esc(mode.note)}</span></span>
       ${icon('forward', 15)}</button>`;
     offer.querySelector('[data-enter]').onclick = async () => {
-      const { enterSafeZone } = await import('./profile.js?v=20261123');
+      const { enterSafeZone } = await import('./profile.js?v=profile3');
       enterSafeZone(draft.mood);
     };
   };
