@@ -24,13 +24,19 @@ export async function render(root) {
     <div class="card" data-board></div>`;
 
   const grid = root.querySelector('[data-grid]');
+  const studio = root.dataset.page === 'games';
   const paid = isPremium(state.user);
   const beta = isBeta(state.user);
   const shown = [...GAMES].sort((a, b) => Number(!!b.premium) - Number(!!a.premium));
   shown.forEach((game) => {
     const best = Number(localStorage.getItem(bestKey(game.id)) || 0);
     const locked = !!game.premium && !paid && !beta;
-    const card = el(`
+    const card = el(studio ? `
+      <button type="button" class="studio-game ${locked ? 'locked' : ''}">
+        <span class="studio-game-art" style="--game-color:${game.tint[0]}">${icon(locked ? 'lock' : 'play', 20)}</span>
+        <span class="studio-game-copy"><strong>${esc(game.title)}</strong><small>${esc(game.desc)}</small></span>
+        ${best ? `<span class="studio-game-score">Рекорд ${best}</span>` : ''}
+      </button>` : `
       <button class="game-card appear${locked ? ' locked' : ''}">
         <div class="art" style="background:linear-gradient(150deg,${game.tint[0]},${game.tint[1]})"></div>
         <div class="art" style="background:radial-gradient(60% 60% at 80% 15%, rgba(255,255,255,.16), transparent 70%)"></div>

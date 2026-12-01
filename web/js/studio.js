@@ -3,7 +3,7 @@ import { avatar, openSheet, toast } from './ui.js';
 import { el, esc } from './util.js';
 
 const THEMES = [
-  ['paper', 'Фарфор', '#f4f0e7', '#315b4f'],
+  ['paper', 'Фарфор', '#f1f5f5', '#245b52'],
   ['night', 'Полночь', '#171b22', '#b9c9ff'],
   ['pine', 'Хвоя', '#15251f', '#bfe3a1'],
   ['clay', 'Терракота', '#f5e6db', '#8d3c28'],
@@ -57,7 +57,7 @@ export function openStudioAppearance(user, changeLayout, studio) {
 
 export function updateStudioAccount(frame, user) {
   const identity = frame.querySelector('.studio-identity');
-  identity.innerHTML = `${avatar(user, 48)}
+  identity.innerHTML = `${avatar(user, 46)}
     <span><strong>${esc(user.displayName || user.username)}</strong><small>@${esc(user.username)}</small></span>`;
   frame.querySelector('.studio-balance strong').textContent = Number(user.coins || 0).toLocaleString('ru-RU');
 }
@@ -87,7 +87,7 @@ export function buildStudio(user, tabs, openTab, changeLayout) {
           <button type="button" class="studio-balance" data-studio-action="wallet"><span>Монеты</span><strong></strong></button>
         </div>
         <div class="studio-shortcuts">
-          <button type="button" data-studio-action="gifts">Мои подарки</button>
+          <button type="button" data-studio-action="gifts">${icon('gift', 19)} Мои подарки</button>
         </div>
       </aside>
     </div>

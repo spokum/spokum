@@ -106,11 +106,13 @@ function setPref(key, value) {
 
 export async function render(root) {
   const current = prefs();
+  const studio = root.dataset.page === 'settings';
   root.innerHTML = `
     <div class="topbar">
       <div><h1>Настройки</h1><p class="sub">Подстрой под себя</p></div>
     </div>
 
+    ${studio ? '<div class="studio-settings-grid">' : ''}
     <div class="card appear">
       <div class="row" style="margin-bottom:12px">${icon('palette', 18)}<span class="strong small">Тема</span></div>
       <div class="theme-swatches" data-themes></div>
@@ -236,7 +238,8 @@ export async function render(root) {
       <div class="tiny muted" style="margin-top:4px">Соцсеть про спокойствие и настроение</div>
       <div class="tiny muted" style="margin-top:8px">версия 2.1</div>
       <div class="tiny muted" style="margin-top:12px">Поддержка: <a href="https://t.me/Janer638" target="_blank" rel="noopener" style="color:var(--accent)">Telegram @Janer638</a></div>
-    </div>`;
+    </div>
+    ${studio ? '</div>' : ''}`;
 
   const premium = isPremium(state.user);
   const themes = root.querySelector('[data-themes]');

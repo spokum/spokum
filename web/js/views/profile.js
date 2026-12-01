@@ -553,6 +553,7 @@ function openCollectionNumbers(done) {
 
 export async function render(root) {
   const user = state.user;
+  const studio = root.dataset.page === 'profile';
   root.innerHTML = `
     <div class="topbar">
       <div><h1>Профиль</h1><p class="sub">Твоё пространство</p></div>
@@ -678,7 +679,8 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
     </div>
     <div data-music-host></div>
 
-    <div class="col" style="margin-top:12px;gap:6px">
+    ${studio ? '<details class="studio-profile-directory"><summary>Разделы профиля</summary>' : ''}
+    <div class="col studio-profile-links" style="margin-top:12px;gap:6px">
       ${fresh.isAdmin ? `<button class="card list-item" data-admin>${icon('chart', 20)}<div class="grow"><div class="strong small">Админ-панель</div><div class="tiny muted">Пользователи, аналитика, наказания</div></div>${icon('forward', 16)}</button>` : ''}
       ${fresh.isModerator ? `<button class="card list-item" data-mod>${icon('shield', 20)}<div class="grow"><div class="strong small">Панель модератора</div><div class="tiny muted">Ваше звание: ${esc(rankName(fresh))}</div></div>${icon('forward', 16)}</button>` : ''}
       <button class="card list-item" data-letters>${icon('mail', 20)}<div class="grow"><div class="strong small">Письмо незнакомцу</div><div class="tiny muted">Отпустить письмо или прочитать чужое</div></div>${icon('forward', 16)}</button>
@@ -735,7 +737,8 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
       <button class="card list-item" data-logout style="color:#c98b8b">${icon('logout', 20)}<div class="grow" style="text-align:left"><div class="strong small">Выйти</div></div></button>
     </div>
 
-    <div class="row between" style="margin:22px 2px 10px"><div class="strong small">Мои записи</div><div class="tiny muted">${plural(posts.length, 'запись', 'записи', 'записей')}</div></div>
+    ${studio ? '</details>' : ''}
+    <div class="row between studio-profile-post-head" style="margin:22px 2px 10px"><div class="strong small">Мои записи</div><div class="tiny muted">${plural(posts.length, 'запись', 'записи', 'записей')}</div></div>
     <div class="chips" data-kinds style="margin-bottom:10px"></div>
     <div class="col" data-posts></div>`;
 
