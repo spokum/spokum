@@ -25,12 +25,24 @@ export async function render(root) {
       </div>
     </div>
     <button class="card list-item" data-random-chat style="margin-bottom:12px;padding:14px">${icon('users', 20)}<div class="grow"><div class="strong small">Случайный собеседник</div><div class="tiny muted">Анонимный чат 1-на-1</div></div>${icon('forward', 16)}</button>
+    ${studio ? '<div class="recode-chat-filters" role="group" aria-label="Показать диалоги"><button class="btn" type="button" data-all-chats aria-pressed="true">Все</button><button class="btn" type="button" data-unread-chats aria-pressed="false">Непрочитанные</button></div>' : ''}
     <div data-results></div>
     <div data-channels style="margin-bottom:12px"></div>
     <div class="col chat-tg chat-list" data-list style="gap:2px"></div>
     ${studio ? '</section><section class="studio-chat-pane" data-chat-pane aria-label="Переписка"><p class="studio-chat-empty">Выберите диалог</p></section></div>' : ''}`;
 
   root.querySelector('[data-new]').onclick = openCreate;
+  if (studio) {
+    const all = root.querySelector('[data-all-chats]');
+    const unread = root.querySelector('[data-unread-chats]');
+    function filter(enabled) {
+      root.dataset.unreadOnly = String(enabled);
+      all.setAttribute('aria-pressed', String(!enabled));
+      unread.setAttribute('aria-pressed', String(enabled));
+    }
+    all.onclick = () => filter(false);
+    unread.onclick = () => filter(true);
+  }
   root.querySelector('[data-random-chat]').onclick = async () => {
     const { openRandomChat } = await import('./random-chat.js?v=20261123');
     openRandomChat();
@@ -181,6 +193,10 @@ async function load(root) {
           </div>
         </div>
       </button>`);
+    if (root.dataset.page === 'chats') {
+      node.dataset.unread = String(Boolean(chat.unread));
+      node.classList.remove('appear');
+    }
     node.onclick = () => openChat(chat.id);
     list.appendChild(node);
   });

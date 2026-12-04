@@ -1,3 +1,4 @@
+import { isStudioQuiet } from '../studio-mode.js';
 import { api, state } from '../store.js';
 import { el, esc, timeAgo } from '../util.js';
 import { icon } from '../icons.js';
@@ -22,6 +23,7 @@ const LOOK = {
 let unread = 0;
 
 export function systemNotify(item) {
+  if (isStudioQuiet()) return;
   const title = item?.title || 'СпокУм';
   const body = item?.body || '';
   if (window.SpokumHost?.notify) {
@@ -182,7 +184,7 @@ export async function pullNotifications() {
     .forEach((row) => {
       const isNew = markShown(row.id);
       if (!isNew || first || row.read) return;
-      if (state.quiet) return;
+      if (state.quiet || isStudioQuiet()) return;
       systemNotify(row);
       if (!document.hidden && row.kind !== 'message' && row.kind !== 'newpost') toast(row.title || 'Новое уведомление');
     });

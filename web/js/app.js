@@ -3,7 +3,8 @@ import { el, esc, plural } from './util.js';
 import { icon, logoMark, setLogoSource, solidIcon } from './icons.js';
 import { toast, openSheet } from './ui.js';
 import { renderAuth } from './views/auth.js';
-import { buildStudio, openStudioAppearance, updateStudioAccount, wantsStudio } from './studio.js?v=profile4';
+import { buildStudio, openStudioAppearance, updateStudioAccount, wantsStudio } from './studio.js?v=recode5';
+import { isStudioQuiet } from './studio-mode.js';
 
 const TABS = [
   ['feed', 'Лента', 'feed'],
@@ -15,12 +16,12 @@ const TABS = [
 ];
 
 const views = {
-  feed: () => import('./views/feed.js?v=profile4'),
-  videos: () => import('./views/videos.js?v=20261123'),
-  chats: () => import('./views/chats.js?v=studio2'),
+  feed: () => import('./views/feed.js?v=recode5'),
+  videos: () => import('./views/videos.js?v=recode5'),
+  chats: () => import('./views/chats.js?v=recode5'),
   games: () => import('./views/games.js?v=studio2'),
-  settings: () => import('./views/settings.js?v=studio2'),
-  profile: () => import('./views/profile.js?v=profile4')
+  settings: () => import('./views/settings.js?v=recode5'),
+  profile: () => import('./views/profile.js?v=recode5')
 };
 
 const root = document.getElementById('app');
@@ -437,7 +438,7 @@ function start() {
   connectSocket();
   askJournal();
   import('./call.js?v=20261123').then((module) => module.initCalls()).catch(() => {});
-  import('./views/notifications.js?v=20261123').then((module) => {
+  import('./views/notifications.js?v=recode5').then((module) => {
     module.refreshBell();
     setTimeout(() => module.offerNotifications?.(), 4000);
   }).catch(() => {});
@@ -467,7 +468,10 @@ function buildShell() {
   const studio = canUseStudio() && wantsStudio(state.user);
   const html = document.documentElement;
   html.toggleAttribute('data-studio', studio);
-  if (!studio) delete html.dataset.studioTheme;
+  if (!studio) {
+    delete html.dataset.studioTheme;
+    delete html.dataset.studioQuietUntil;
+  }
   if (studio) {
     shell = buildStudio(state.user, TABS, openTab, changeLayout);
     root.replaceChildren(shell);
@@ -549,6 +553,8 @@ async function openTab(tab) {
   if (studio) {
     host.innerHTML = '<p class="muted" role="status">Загрузка…</p>';
     main.replaceChildren(host);
+    frame.querySelector('[data-location]').textContent = TABS.find(([key]) => key === tab)?.[1] || '';
+    frame.querySelector('[data-studio-action="more"]').classList.toggle('active', ['settings', 'videos'].includes(tab));
     window.scrollTo({ top: 0 });
     for (const button of frame.querySelectorAll('[data-tab]')) {
       const current = button.dataset.tab === tab;
@@ -557,7 +563,7 @@ async function openTab(tab) {
       else button.removeAttribute('aria-current');
     }
   }
-  if (state.user && navigator.onLine) {
+  if (state.user && navigator.onLine && (!studio || ['feed', 'profile'].includes(tab))) {
     const { loadStories } = await import('./views/stories.js?v=20261123');
     await Promise.race([loadStories(), new Promise((done) => setTimeout(done, 4000))]);
   }
@@ -567,9 +573,9 @@ async function openTab(tab) {
   window.scrollTo({ top: 0 });
   host.innerHTML = '';
   try {
-    const module = await views[tab]();
+    const module = await (studio && tab === 'games' ? import('./views/studio-games.js?v=recode5') : views[tab]());
     if (!host.isConnected || state.tab !== tab) return;
-    await module.render(host);
+    await module.render(host, state.user);
     if (tab === 'settings' && canUseStudio() && host.isConnected && state.tab === tab) {
       const appearance = el('<button class="btn" type="button">Оформление беты</button>');
       appearance.onclick = () => {
@@ -587,7 +593,7 @@ async function openTab(tab) {
   }
   if (!host.isConnected || frame !== shell || state.tab !== tab) return;
   try {
-    const bell = await import('./views/notifications.js?v=20261123');
+    const bell = await import('./views/notifications.js?v=recode5');
     if (!studio) bell.mountBell(host, tab);
     if (Date.now() - bellAt > 20000) {
       bellAt = Date.now();
@@ -682,10 +688,11 @@ window.addEventListener('spokum:message', (event) => {
 });
 
 window.addEventListener('spokum:notify', async (event) => {
-  const bell = await import('./views/notifications.js?v=20261123');
+  const bell = await import('./views/notifications.js?v=recode5');
   const item = event.detail || {};
   if (!bell.markShown(item.id)) return;
   bell.bumpBell();
+  if (isStudioQuiet()) return;
   try {
     if (window.SpokumHost?.showNotification) {
       window.SpokumHost.showNotification(item.title || 'СпокУм', item.body || '');
@@ -711,7 +718,7 @@ async function pullNews() {
     } catch {}
   }
   try {
-    const bell = await import('./views/notifications.js?v=20261123');
+    const bell = await import('./views/notifications.js?v=recode5');
     await bell.pullNotifications();
   } catch {}
   if (Date.now() - unreadAt > 45000) {
@@ -745,6 +752,7 @@ subscribe((event) => {
   if (!canUseStudio()) {
     delete document.documentElement.dataset.studio;
     delete document.documentElement.dataset.studioTheme;
+    delete document.documentElement.dataset.studioQuietUntil;
     if (state.user && shell?.isConnected && shell.classList.contains('studio')) changeLayout();
   } else if (shell?.isConnected && shell.classList.contains('studio')) {
     updateStudioAccount(shell, state.user);
