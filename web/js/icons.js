@@ -116,8 +116,26 @@ export function solidIcon(name, size = 16) {
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${body}</svg>`;
 }
 
+const studioIcons = {
+  feed: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 9h8m-8 5h5"/><circle cx="16" cy="15.5" r=".65" fill="currentColor" stroke="none"/>',
+  chats: '<path d="M4 8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4h-5l-4.5 3.2V17A4 4 0 0 1 4 13z"/><path d="M8 9h8m-8 4h4"/>',
+  games: '<path d="M8 7h8c3.1 0 4.1 2.5 4.7 5.3l.4 2.3c.4 2.1-.7 3.4-2.2 3.4-1.6 0-2.6-1.5-3.5-2.5H8.6C7.6 16.5 6.7 18 5 18c-1.5 0-2.6-1.3-2.2-3.4l.5-2.3C3.9 9.5 4.9 7 8 7z"/><path d="M6.5 11.5h4m-2-2v4m7-2.5h.01m2.5 2h.01"/>',
+  market: '<path d="M4 10h16v7.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM3.3 7l1.5-3h14.4l1.5 3a2.1 2.1 0 0 1-3.8 1.7 2.7 2.7 0 0 1-4.9 0 2.7 2.7 0 0 1-4.9 0A2.1 2.1 0 0 1 3.3 7z"/><path d="M10 19.5V14h4v5.5"/>',
+  profile: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="10" r="2.5"/><path d="M6.9 18c.6-2.2 2.4-3.4 5.1-3.4s4.5 1.2 5.1 3.4"/>',
+  more: '<circle cx="5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="19" cy="12" r="1.25"/>',
+  search: '<circle cx="10.6" cy="10.6" r="5.6"/><path d="m15 15 4.5 4.5"/>',
+  bell: '<path d="M12 4c-3 0-5.3 2.1-5.3 5.4 0 3-1 4-1.8 5.1-.5.6 0 1.5.8 1.5h12.6c.8 0 1.3-.9.8-1.5-.8-1.1-1.8-2.1-1.8-5.1C17.3 6.1 15 4 12 4zM10 19h4"/>',
+  gift: '<path d="M5 11v7.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V11M4 8h16a1 1 0 0 1 1 1v2H3V9a1 1 0 0 1 1-1zm8 0v12"/><path d="M12 8s-4.8.7-5.6-1.7a2 2 0 0 1 2.4-2.5C10.8 4.3 12 8 12 8zm0 0s4.8.7 5.6-1.7a2 2 0 0 0-2.4-2.5C13.2 4.3 12 8 12 8z"/>',
+  send: '<path d="m4 10 14.8-5.7c.8-.3 1.4.4 1.1 1.1l-5.7 14.8-3.3-6.9L4 10zm7 3 4-4"/>',
+  image: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.4"/><path d="m5 17 4-4 3.2 2.6 3.6-4 3.4 3.6"/>',
+  download: '<path d="M12 3.5v11m-4-4 4 4 4-4M5 15v4a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-4"/>',
+  link: '<path d="M13 5h6v6m0-6-8 8m5 0v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h5"/>',
+  sun: '<path d="M12 5V3m0 18v-2m7-7h2M3 12h2m12-5 1.4-1.4M5.6 18.4 7 17m10 0 1.4 1.4M5.6 5.6 7 7"/><circle cx="12" cy="12" r="3.5"/>'
+};
+
 export function icon(name, size = 20, stroke = 1.9) {
-  const body = paths[name] || paths.spark;
+  const studio = document.documentElement.hasAttribute('data-studio');
+  const body = (studio || name === 'link' ? studioIcons[name] : null) || paths[name] || paths.spark;
   return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 }
 

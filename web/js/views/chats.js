@@ -255,7 +255,7 @@ export async function openChat(chatId) {
         <button class="btn btn-icon btn-ghost" data-image>${icon('image', 19)}</button>
         <textarea class="input grow chat-tg-input" data-input rows="1" placeholder="Сообщение" style="min-height:44px;max-height:120px;resize:none;padding:11px 16px"></textarea>
         <button class="btn btn-icon btn-ghost" data-voice>${icon('mic', 19)}</button>
-        <button class="btn btn-primary btn-icon chat-tg-send" data-send>${icon('send', 18)}</button>
+        <button class="btn btn-primary btn-icon chat-tg-send" type="button" aria-label="Отправить" data-send>${icon('send', 18)}</button>
       </div>
     </div>`);
   const pane = document.querySelector('.studio [data-chat-pane]');
@@ -292,14 +292,16 @@ export async function openChat(chatId) {
     startCall(chat, { video: true });
   });
 
+  let drawVersion = 0;
   const draw = async () => {
+    const version = ++drawVersion;
     const [{ messages }, reactions] = await Promise.all([
       api.messages(chatId),
       api.chatReactions
         ? api.chatReactions(chatId).then((answer) => answer.reactions || {}).catch(() => ({}))
         : Promise.resolve({})
     ]);
-    const atBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 120;
+    if (version !== drawVersion || !view.isConnected) return;
     body.innerHTML = '';
     if (!messages.length) {
       body.innerHTML = `<div style="margin:auto">${emptyState('wave', 'Начните разговор', 'Здесь спокойно и без спешки')}</div>`;
@@ -307,11 +309,12 @@ export async function openChat(chatId) {
     let lastAuthor = null;
     for (const message of messages) {
       const node = bubble(message, chat, lastAuthor);
+      node.dataset.msg = String(message.id);
       wireReact(node, message, reactions[message.id] || [], draw);
       body.appendChild(node);
       lastAuthor = message.author?.id;
     }
-    if (atBottom || true) body.scrollTop = body.scrollHeight;
+    body.scrollTop = body.scrollHeight;
     api.markRead(chatId);
   };
   await draw();
@@ -339,8 +342,22 @@ export async function openChat(chatId) {
   });
   observer.observe(document.body, { childList: true, subtree: !!pane });
 
+  const sendButton = view.querySelector('[data-send]');
+  let sending = false;
+  let retry = null;
   const send = async (payload) => {
+    if (sending || readOnly) return;
     if (isOffline()) return toast('Нет интернета, сообщение не уйдёт', 'err');
+    const original = input.value;
+    const reply = replyTarget;
+    const signature = JSON.stringify([payload.kind, payload.body, payload.media, reply?.id]);
+    const nonce = retry?.signature === signature ? retry.nonce : globalThis.crypto?.randomUUID?.();
+    sending = true;
+    if (sendButton) {
+      sendButton.disabled = true;
+      sendButton.setAttribute('aria-label', 'Отправляем');
+      sendButton.setAttribute('aria-busy', 'true');
+    }
     try {
       if (payload?.kind === 'text' && payload.body && localStorage.getItem('spokum.aiModeration.enabled') === '1') {
         try {
@@ -354,13 +371,36 @@ export async function openChat(chatId) {
           console.warn('AI moderation failed (message):', modErr);
         }
       }
-      if (replyTarget) { payload.replyToId = replyTarget.id; replyTarget = null; replyBar.style.display = 'none'; }
-      await api.sendMessage(chatId, payload);
-      input.value = '';
-      input.style.height = '';
-      await draw();
+      if (reply) payload.replyToId = reply.id;
+      if (nonce) {
+        payload.clientNonce = nonce;
+        payload.retryNonce = retry?.nonce === nonce;
+      }
+      retry = { signature, nonce };
+      const { message } = await api.sendMessage(chatId, payload);
+      retry = null;
+      if (replyTarget === reply) { replyTarget = null; replyBar.style.display = 'none'; }
+      if (payload.kind === 'text' && input.value === original) {
+        input.value = '';
+        input.style.height = '';
+      }
+      if (message && view.isConnected && ![...body.children].some((node) => node.dataset.msg === String(message.id))) {
+        const node = bubble(message, chat, state.user?.id);
+        node.dataset.msg = String(message.id);
+        wireReact(node, message, [], draw);
+        body.append(node);
+        body.scrollTop = body.scrollHeight;
+      }
+      draw().catch(() => {});
     } catch (error) {
       toast(error.message, 'err');
+    } finally {
+      sending = false;
+      if (sendButton) {
+        sendButton.disabled = false;
+        sendButton.removeAttribute('aria-busy');
+        sendButton.setAttribute('aria-label', 'Отправить');
+      }
     }
   };
 
@@ -369,7 +409,7 @@ export async function openChat(chatId) {
     if (text) send({ kind: 'text', body: text });
   });
   input?.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
       const text = input.value.trim();
       if (text) send({ kind: 'text', body: text });
@@ -505,7 +545,7 @@ function bubble(message, chat, lastAuthor) {
     inner = message.media
       ? `<img class="sticker" src="${esc(message.media)}" alt="стикер" loading="lazy">`
       : (() => { const s = String(message.body || ''); const iconNames = ['leaf','cup','moon','flame','heart','same','spark','rose','star','hold']; return iconNames.includes(s) ? `<span class="sticker-icon">${icon(s, 48)}</span>` : `<span class="sticker-emoji">${esc(s)}</span>`; })();
-  } else if (message.kind === 'image') inner = `<img src="${esc(message.media)}" alt="" loading="lazy">${message.body ? `<div style="margin-top:6px">${esc(message.body)}</div>` : ''}`;
+  } else if (message.kind === 'image') inner = `<button class="chat-photo-button" type="button" aria-label="Открыть фотографию"><img class="zoomable" src="${esc(message.media)}" alt="" loading="lazy"></button>${message.body ? `<div style="margin-top:6px">${esc(message.body)}</div>` : ''}`;
   else if (message.kind === 'voice') {
     const bars = Array.from({ length: 22 }, (_, i) => `<i style="height:${20 + Math.round(Math.sin(i * 1.7 + message.id) * 55 + 55) * 0.6}%"></i>`).join('');
     inner = `<div class="voice"><button class="btn btn-icon btn-ghost" data-play style="width:32px;height:32px">${icon('play', 15)}</button><div class="voice-bars">${bars}</div><span class="tiny">${durationText(message.duration)}</span></div>`;

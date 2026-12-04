@@ -2,6 +2,7 @@ import { api, state, setUser } from '../store.js';
 import { el, esc, fullDate, timeAgo } from '../util.js';
 import { icon } from '../icons.js';
 import { openSheet, toast, emptyState, confirmSheet, avatar } from '../ui.js';
+import { studioArt, wireStudioGift, mountGiftUpgrade, openStudioShop } from './studio-gifts.js?v=market6';
 
 const RARITY = {
   common: 'обычный',
@@ -11,6 +12,8 @@ const RARITY = {
 };
 
 export function giftArt(gift, size = 44) {
+  const art = studioArt(gift, size);
+  if (art) return art;
   return `<span class="gift-art gift-${esc(gift.rarity || 'common')}" style="--h:${Number(gift.hue) || 220};width:${size}px;height:${size}px">${icon(gift.art || 'spark', Math.round(size * 0.5))}</span>`;
 }
 
@@ -31,7 +34,7 @@ function giftDetails(gift, closeLabel) {
   return el(`<div class="col studio-gift-detail">
     <figure class="card col center studio-gift-figure" style="margin:0;align-items:center">
       ${giftArt(gift, 108)}
-      <figcaption>№ ${esc(gift.id)}</figcaption>
+      <figcaption>${gift.serial ? `№ ${esc(gift.serial)} из ${esc(gift.edition)}` : `№ ${esc(gift.id)}`}</figcaption>
     </figure>
     <dl class="studio-gift-facts">
       <div><dt>От</dt><dd>${esc(sender)}</dd></div>
@@ -53,10 +56,12 @@ export function renderGiftShelf(host, gifts, ownerId, editable) {
   const shelf = el('<div class="gift-shelf studio-gift-shelf" role="group" aria-label="Подарки"></div>');
   for (const gift of shown) {
     const button = el(`<button class="gift-slot" type="button" aria-label="${esc(gift.title)}">${giftArt(gift, 42)}</button>`);
+    wireStudioGift(button);
     button.onclick = () => {
       const details = giftDetails(gift, 'Закрыть');
       const done = details.querySelector('[data-gift-close]');
       const sheet = openSheet('Подарок', details, { onClose: () => button.focus() });
+      if (editable) mountGiftUpgrade(details, gift, (skin) => { button.innerHTML = giftArt({...gift, skin}, 42); wireStudioGift(button); });
       done.onclick = () => sheet.close();
       done.focus();
     };
@@ -108,6 +113,7 @@ function askNote(kind) {
 }
 
 export async function openGiftShop(target, done) {
+  if (!target && document.documentElement.hasAttribute('data-studio')) return openStudioShop(done);
   const body = el('<div class="col" style="gap:10px"><div class="card" style="height:120px;opacity:.3"></div></div>');
   const forMe = !target;
   const sheet = openSheet(forMe ? 'Подарок себе' : `Подарок для ${target.displayName}`, body);
@@ -144,7 +150,7 @@ export async function openGiftShop(target, done) {
     summer:    '<span class="gift-season" style="background:#ffb74d;color:#1a0a00">лето</span>'
   };
   types
-    .filter((kind) => kind.price > 0 && (!kind.season || kind.season === season || (isHalloween && kind.season === 'halloween') || kind.isLimited))
+    .filter((kind) => kind.season !== 'studio' && kind.price > 0 && (!kind.season || kind.season === season || (isHalloween && kind.season === 'halloween') || kind.isLimited))
     .forEach((kind) => {
     const card = el(`<button class="gift-card ${purse < kind.price ? 'poor' : ''}">
       ${kind.season ? (SEASON_BADGE[kind.season] || '<span class="gift-season">сезон</span>') : ''}
@@ -252,6 +258,7 @@ export async function openMyGifts(userId, editable) {
       </div>`);
       if (studio) card.dataset.giftSearch = `${gift.title} ${gift.id}`.toLowerCase();
       const open = card.querySelector('[data-open-gift]');
+      wireStudioGift(open);
       if (open) open.onclick = () => {
         const details = giftDetails(gift, 'К списку подарков');
         const back = details.querySelector('[data-gift-close]');
@@ -261,6 +268,11 @@ export async function openMyGifts(userId, editable) {
           back.before(actions);
         }
         body.replaceChildren(details);
+        if (editable) mountGiftUpgrade(details, gift, (skin) => {
+          const photo = open.querySelector('[data-clip]');
+          if (photo) photo.replaceWith(el(giftArt({...gift, skin}, 42)));
+          wireStudioGift(open);
+        });
         back.onclick = () => {
           if (actions) {
             actions.style.display = 'none';

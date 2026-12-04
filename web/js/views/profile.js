@@ -678,7 +678,7 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
         <button class="btn grow" data-visitors>${icon('users', 17)} Гости профиля <span class="pill" data-visitors-count style="margin-left:4px">0</span></button>
       </div>
       <div data-my-shelf></div>
-      ${studio ? '<button class="btn" type="button" data-profile-gifts>Подарки</button>' : ''}
+      ${studio ? '<div class="row recode-profile-gifts"><button class="btn" type="button" data-profile-gifts>Подарки</button><button class="btn btn-primary" type="button" data-profile-buy>Купить себе подарок</button></div>' : ''}
       <div data-likes></div>
       ${isPremium(fresh) ? `<div class="row" style="margin-top:8px;gap:8px">
         <button class="btn grow" data-story>${icon('play', 17)} Добавить историю</button>
@@ -994,14 +994,14 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
   api.gifts?.(fresh.id).then(async ({ gifts }) => {
     const shelf = body.querySelector('[data-my-shelf]');
     if (!shelf || !gifts?.length) return;
-    const { giftShelf, renderGiftShelf } = await import('./gifts.js?v=recode5');
+    const { giftShelf, renderGiftShelf } = await import('./gifts.js?v=market6');
     if (studio) {
       renderGiftShelf(shelf, gifts, fresh.id, true);
       return;
     }
     shelf.innerHTML = giftShelf(gifts);
     shelf.onclick = async () => {
-      const { openMyGifts } = await import('./gifts.js?v=recode5');
+      const { openMyGifts } = await import('./gifts.js?v=market6');
       openMyGifts(fresh.id, true);
     };
   }).catch(() => {});
@@ -1102,18 +1102,22 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
     const { openPixelBattle } = await import('./pixel-battle.js?v=20261123');
     openPixelBattle();
   });
+  body.querySelector('[data-profile-buy]')?.addEventListener('click', async () => {
+    const { openStudioShop } = await import('./studio-gifts.js?v=market6');
+    openStudioShop(() => render(root));
+  });
   for (const button of body.querySelectorAll('[data-gifts], [data-profile-gifts]')) {
     button.onclick = async () => {
-      const { openMyGifts } = await import('./gifts.js?v=recode5');
+      const { openMyGifts } = await import('./gifts.js?v=market6');
       openMyGifts(fresh.id, true);
     };
   }
   body.querySelector('[data-shop]')?.addEventListener('click', async () => {
-    const { openGiftShop } = await import('./gifts.js?v=recode5');
+    const { openGiftShop } = await import('./gifts.js?v=market6');
     openGiftShop(null, () => openProfile());
   });
   body.querySelector('[data-wallet]')?.addEventListener('click', async () => {
-    const { openWallet } = await import('./gifts.js?v=recode5');
+    const { openWallet } = await import('./gifts.js?v=market6');
     openWallet();
   });
   body.querySelector('[data-notes]').onclick = async () => {
@@ -1874,7 +1878,7 @@ export async function openProfile(username) {
     {
       try {
         const { gifts } = await api.gifts(user.id);
-        const { giftShelf, renderGiftShelf } = await import('./gifts.js?v=recode5');
+        const { giftShelf, renderGiftShelf } = await import('./gifts.js?v=market6');
         const shelf = body.querySelector('[data-shelf]');
         if (shelf && document.documentElement.hasAttribute('data-studio')) renderGiftShelf(shelf, gifts, user.id, false);
         else if (shelf) shelf.innerHTML = giftShelf(gifts);
@@ -1943,11 +1947,11 @@ export async function openProfile(username) {
     }
 
     body.querySelector('[data-gift]')?.addEventListener('click', async () => {
-      const { openGiftShop } = await import('./gifts.js?v=recode5');
+      const { openGiftShop } = await import('./gifts.js?v=market6');
       openGiftShop(user, () => openProfile(username));
     });
     body.querySelector('[data-their-gifts]')?.addEventListener('click', async () => {
-      const { openMyGifts } = await import('./gifts.js?v=recode5');
+      const { openMyGifts } = await import('./gifts.js?v=market6');
       openMyGifts(user.id, false);
     });
     body.querySelector('[data-info]')?.addEventListener('click', async () => {
