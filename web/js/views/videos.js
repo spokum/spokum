@@ -1,3 +1,4 @@
+import { isStudioQuiet } from '../studio-mode.js';
 import { api, state, isOffline, isPremium } from '../store.js';
 import { el, esc, timeAgo } from '../util.js';
 import { icon } from '../icons.js';
@@ -199,7 +200,7 @@ function slide(post, stage) {
   const node = el(`
     <div class="shorts-slide" data-post="${post.id}">
       ${isVideo
-        ? `<video playsinline webkit-playsinline loop muted autoplay preload="auto" src="${esc(post.video || '')}" ${post.poster ? `poster="${esc(post.poster)}"` : ''}></video>
+        ? `<video playsinline webkit-playsinline loop muted ${isStudioQuiet() ? '' : 'autoplay'} preload="metadata" src="${esc(post.video || '')}" ${post.poster ? `poster="${esc(post.poster)}"` : ''}></video>
            <button class="shorts-sound" data-sound>${icon('mute', 18)}</button>
            <button class="reel-play" data-play hidden>${icon('play', 30)}</button>
            <div class="reel-error" data-error hidden>${icon('warn', 22)}<span>Не удалось проиграть это видео</span></div>`
@@ -275,7 +276,8 @@ function slide(post, stage) {
       drawSound();
     };
 
-    node.play = () => {
+    node.play = (manual = false) => {
+      if (isStudioQuiet() && manual !== true) { playHint.hidden = false; return; }
       if (fault.hidden === false) return;
       if (node.dataset.visible !== '1') return;
       video.muted = !(soundWanted() && canUnmute());
@@ -339,22 +341,22 @@ function slide(post, stage) {
         button.innerHTML = icon(video.muted ? 'mute' : 'volume', 18);
         button.classList.toggle('on', !video.muted);
       });
-      if (video.paused) node.play();
+      if (video.paused) node.play(true);
     };
 
     drawSound();
 
     playHint.onclick = (event) => {
       event.stopPropagation();
-      node.play();
+      node.play(true);
     };
 
     tapper(video, node, post, () => {
-      if (video.paused) node.play();
+      if (video.paused) node.play(true);
       else video.pause();
     }, () => {
       if (!video.paused) return;
-      node.play();
+      node.play(true);
     });
   }
 

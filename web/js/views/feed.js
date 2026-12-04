@@ -85,12 +85,13 @@ function saveDraft() {
 let draft = readDraft();
 
 export async function render(root) {
+  const studio = root.dataset.page === 'feed';
   root.innerHTML = `
     <div class="topbar">
       <div class="brand">
         <div>
           <h1>Лента</h1>
-          <p class="sub">Как ты сегодня на самом деле</p>
+          ${studio ? '' : '<p class="sub">Как ты сегодня на самом деле</p>'}
         </div>
       </div>
       <span data-streak></span>
@@ -106,10 +107,23 @@ export async function render(root) {
     <div data-event></div>
     <div data-announce></div>
     <div data-composer></div>
+    ${studio ? '<div class="recode-feed-tools"><button class="btn" type="button" data-text-only aria-pressed="false">Только текст</button></div>' : ''}
     <div class="chips" data-filters style="margin:14px 0 12px"></div>
     <div class="col" data-list></div>`;
 
   root.querySelector('[data-refresh]').onclick = () => load(root);
+  const reading = root.querySelector('[data-text-only]');
+  if (reading) {
+    const key = 'spokum.studio.text-only.' + state.user.id;
+    try { root.dataset.textOnly = String(localStorage.getItem(key) === 'true'); } catch {}
+    reading.setAttribute('aria-pressed', String(root.dataset.textOnly === 'true'));
+    reading.onclick = () => {
+      const enabled = root.dataset.textOnly !== 'true';
+      root.dataset.textOnly = String(enabled);
+      reading.setAttribute('aria-pressed', String(enabled));
+      try { localStorage.setItem(key, String(enabled)); } catch {}
+    };
+  }
 
   const searchBox = root.querySelector('[data-search]');
   const query = root.querySelector('[data-query]');
@@ -147,7 +161,7 @@ export async function render(root) {
   renderComposer(root);
   renderFilters(root);
   loadAnnouncements(root);
-  loadSeason(root);
+  if (!studio) loadSeason(root);
   await load(root);
 }
 
@@ -789,6 +803,10 @@ function drawPosts(root, posts, meta) {
       return;
     }
     const card = postCard(post, () => load(root));
+    if (root.dataset.page === 'feed') {
+      card.dataset.mediaPost = String(Boolean(post.image || post.video || post.media?.length || post.audio || (post.kind && post.kind !== 'text')));
+      card.classList.remove('appear');
+    }
     card.style.animationDelay = `${Math.min(index, 8) * 30}ms`;
     list.appendChild(card);
   });

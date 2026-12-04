@@ -241,6 +241,31 @@ export async function render(root) {
     </div>
     ${studio ? '</div>' : ''}`;
 
+  if (studio) {
+    const groups = [
+      ['all', 'Все'],
+      ['appearance', 'Интерфейс'],
+      ['alerts', 'Уведомления'],
+      ['account', 'Аккаунт']
+    ];
+    const filters = el(`<div class="recode-settings-tabs" role="group" aria-label="Разделы настроек">${groups.map(([key, label]) =>
+      `<button class="btn" type="button" data-settings-group="${key}" aria-pressed="${key === 'all'}">${label}</button>`
+    ).join('')}</div>`);
+    const sections = [...root.querySelector('.studio-settings-grid').children];
+    for (const section of sections) {
+      section.dataset.settingsGroup = section.querySelector('[data-push], [data-remind-add]') ? 'alerts'
+        : section.querySelector('[data-pref], [data-themes], [data-skins], [data-sounds]') ? 'appearance'
+        : 'account';
+    }
+    filters.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-settings-group]');
+      if (!button) return;
+      const group = button.dataset.settingsGroup;
+      for (const section of sections) section.hidden = group !== 'all' && section.dataset.settingsGroup !== group;
+      for (const item of filters.children) item.setAttribute('aria-pressed', String(item === button));
+    });
+    root.querySelector('.studio-settings-grid').before(filters);
+  }
   const premium = isPremium(state.user);
   const themes = root.querySelector('[data-themes]');
   themes.innerHTML = THEMES.map(

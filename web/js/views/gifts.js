@@ -215,8 +215,20 @@ export async function openMyGifts(userId, editable) {
       body.innerHTML = emptyState('gift', 'Подарков нет', editable ? 'Их дарят другие люди за монетки' : 'Ему пока ничего не дарили');
       return;
     }
-    body.innerHTML = '<div class="col" data-list style="gap:8px"></div>';
-    const list = body.querySelector('[data-list]');
+    const album = el(studio ? `<div class="col recode-album">
+      <label for="recode-gift-search">Поиск по подаркам</label>
+      <input class="input" type="search" id="recode-gift-search" placeholder="Название или номер">
+      <div data-list class="recode-album-grid"></div>
+      <p class="muted" data-empty-album hidden>Подарки не найдены.</p>
+    </div>` : '<div class="col"><div class="col" data-list style="gap:8px"></div></div>');
+    body.replaceChildren(album);
+    const list = album.querySelector('[data-list]');
+    const search = album.querySelector('input');
+    if (search) search.oninput = () => {
+      const query = search.value.trim().toLowerCase().replace(/^№\s*/, '');
+      for (const gift of list.children) gift.hidden = !gift.dataset.giftSearch.includes(query);
+      album.querySelector('[data-empty-album]').hidden = [...list.children].some((gift) => !gift.hidden);
+    };
     gifts.forEach((gift) => {
       const card = el(`<div class="card" style="padding:${studio ? 4 : 12}px">
         ${studio ? `<button type="button" class="list-item row studio-gift-open" style="width:100%;text-align:left;gap:12px" data-open-gift>
@@ -238,6 +250,7 @@ export async function openMyGifts(userId, editable) {
           <button class="btn btn-sm grow" data-sell>${icon('coin', 15)} Продать за ${Math.max(1, Math.floor((gift.price * 70) / 100))}</button>
         </div>` : ''}
       </div>`);
+      if (studio) card.dataset.giftSearch = `${gift.title} ${gift.id}`.toLowerCase();
       const open = card.querySelector('[data-open-gift]');
       if (open) open.onclick = () => {
         const details = giftDetails(gift, 'К списку подарков');
@@ -253,7 +266,7 @@ export async function openMyGifts(userId, editable) {
             actions.style.display = 'none';
             card.append(actions);
           }
-          body.replaceChildren(list);
+          body.replaceChildren(album);
           open.focus();
         };
         back.focus();

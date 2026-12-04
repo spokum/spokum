@@ -190,7 +190,7 @@ export async function openSearch(initialQuery = '') {
     results.innerHTML = html;
     results.querySelectorAll('[data-user]').forEach((elNode) => {
       elNode.onclick = () => {
-        import('./profile.js?v=profile4').then((m) => m.openProfile(elNode.dataset.user));
+        import('./profile.js?v=recode5').then((m) => m.openProfile(elNode.dataset.user));
       };
     });
     wireChannels(results);

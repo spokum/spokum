@@ -579,7 +579,7 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
     <div data-body></div>`;
 
   const body = root.querySelector('[data-body]');
-  if (user?.username) {
+  if (user?.username && !studio) {
     const renderLocalQuoteWidget = () => {
       import('./daily-quote.js?v=20261123').then(({ dailyQuoteWidgetHtml, bindDailyQuoteWidget }) => {
         const host = root.querySelector('[data-quote-host]');
@@ -694,7 +694,10 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
     </div>
     <div data-music-host></div>
 
-    ${studio ? '<details class="studio-profile-directory"><summary>Разделы профиля</summary>' : ''}
+    ${studio ? `<div class="recode-profile-tabs" role="group" aria-label="Разделы профиля">
+      <button class="btn" data-profile-tab="posts" type="button" aria-pressed="true">Записи</button>
+      <button class="btn" data-profile-tab="tools" type="button" aria-pressed="false">Инструменты</button>
+    </div><section class="studio-profile-directory" data-profile-tools aria-label="Инструменты профиля" hidden>` : ''}
     <div class="col studio-profile-links" style="margin-top:12px;gap:6px">
       ${fresh.isAdmin ? `<button class="card list-item" data-admin>${icon('chart', 20)}<div class="grow"><div class="strong small">Админ-панель</div><div class="tiny muted">Пользователи, аналитика, наказания</div></div>${icon('forward', 16)}</button>` : ''}
       ${fresh.isModerator ? `<button class="card list-item" data-mod>${icon('shield', 20)}<div class="grow"><div class="strong small">Панель модератора</div><div class="tiny muted">Ваше звание: ${esc(rankName(fresh))}</div></div>${icon('forward', 16)}</button>` : ''}
@@ -752,11 +755,22 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
       <button class="card list-item" data-logout style="color:#c98b8b">${icon('logout', 20)}<div class="grow" style="text-align:left"><div class="strong small">Выйти</div></div></button>
     </div>
 
-    ${studio ? '</details>' : ''}
+    ${studio ? '</section><section data-profile-post-tab aria-label="Мои записи">' : ''}
     <div class="row between studio-profile-post-head" style="margin:22px 2px 10px"><div class="strong small">Мои записи</div><div class="tiny muted">${plural(posts.length, 'запись', 'записи', 'записей')}</div></div>
     <div class="chips" data-kinds style="margin-bottom:10px"></div>
-    <div class="col" data-posts></div>`;
+    <div class="col" data-posts></div>
+    ${studio ? '</section>' : ''}`;
 
+  if (studio) {
+    for (const button of body.querySelectorAll('[data-profile-tab]')) {
+      button.onclick = () => {
+        const reading = button.dataset.profileTab === 'posts';
+        body.querySelector('[data-profile-tools]').hidden = reading;
+        body.querySelector('[data-profile-post-tab]').hidden = !reading;
+        for (const option of body.querySelectorAll('[data-profile-tab]')) option.setAttribute('aria-pressed', String(option === button));
+      };
+    }
+  }
   const list = body.querySelector('[data-posts]');
   const { postCard } = await import('./feed.js?v=20261126');
   mediaTabs(body.querySelector('[data-kinds]'), list, posts, postCard, () => render(root));
@@ -980,14 +994,14 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
   api.gifts?.(fresh.id).then(async ({ gifts }) => {
     const shelf = body.querySelector('[data-my-shelf]');
     if (!shelf || !gifts?.length) return;
-    const { giftShelf, renderGiftShelf } = await import('./gifts.js?v=profile4');
+    const { giftShelf, renderGiftShelf } = await import('./gifts.js?v=recode5');
     if (studio) {
       renderGiftShelf(shelf, gifts, fresh.id, true);
       return;
     }
     shelf.innerHTML = giftShelf(gifts);
     shelf.onclick = async () => {
-      const { openMyGifts } = await import('./gifts.js?v=profile4');
+      const { openMyGifts } = await import('./gifts.js?v=recode5');
       openMyGifts(fresh.id, true);
     };
   }).catch(() => {});
@@ -1090,16 +1104,16 @@ ${user?.username ? `<button class="btn btn-icon" data-share-profile title="По�
   });
   for (const button of body.querySelectorAll('[data-gifts], [data-profile-gifts]')) {
     button.onclick = async () => {
-      const { openMyGifts } = await import('./gifts.js?v=profile4');
+      const { openMyGifts } = await import('./gifts.js?v=recode5');
       openMyGifts(fresh.id, true);
     };
   }
   body.querySelector('[data-shop]')?.addEventListener('click', async () => {
-    const { openGiftShop } = await import('./gifts.js?v=profile4');
+    const { openGiftShop } = await import('./gifts.js?v=recode5');
     openGiftShop(null, () => openProfile());
   });
   body.querySelector('[data-wallet]')?.addEventListener('click', async () => {
-    const { openWallet } = await import('./gifts.js?v=profile4');
+    const { openWallet } = await import('./gifts.js?v=recode5');
     openWallet();
   });
   body.querySelector('[data-notes]').onclick = async () => {
@@ -1860,7 +1874,7 @@ export async function openProfile(username) {
     {
       try {
         const { gifts } = await api.gifts(user.id);
-        const { giftShelf, renderGiftShelf } = await import('./gifts.js?v=profile4');
+        const { giftShelf, renderGiftShelf } = await import('./gifts.js?v=recode5');
         const shelf = body.querySelector('[data-shelf]');
         if (shelf && document.documentElement.hasAttribute('data-studio')) renderGiftShelf(shelf, gifts, user.id, false);
         else if (shelf) shelf.innerHTML = giftShelf(gifts);
@@ -1929,11 +1943,11 @@ export async function openProfile(username) {
     }
 
     body.querySelector('[data-gift]')?.addEventListener('click', async () => {
-      const { openGiftShop } = await import('./gifts.js?v=profile4');
+      const { openGiftShop } = await import('./gifts.js?v=recode5');
       openGiftShop(user, () => openProfile(username));
     });
     body.querySelector('[data-their-gifts]')?.addEventListener('click', async () => {
-      const { openMyGifts } = await import('./gifts.js?v=profile4');
+      const { openMyGifts } = await import('./gifts.js?v=recode5');
       openMyGifts(user.id, false);
     });
     body.querySelector('[data-info]')?.addEventListener('click', async () => {
