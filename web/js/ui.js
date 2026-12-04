@@ -223,7 +223,9 @@ export function openLightbox(sources, options = {}) {
     <div class="lightbox">
       <div class="lightbox-top">
         <div class="grow small strong" data-caption>${esc(options.caption || '')}</div>
-        <button class="btn btn-icon btn-ghost" data-close>${icon('close', 20)}</button>
+        <a class="btn btn-icon btn-ghost" data-original target="_blank" rel="noopener" aria-label="Открыть оригинал" hidden>${icon('link', 20)}</a>
+        <button class="btn btn-icon btn-ghost" type="button" aria-label="Скачать фото" data-download>${icon('download', 20)}</button>
+        <button class="btn btn-icon btn-ghost" type="button" aria-label="Закрыть фото" data-close>${icon('close', 20)}</button>
       </div>
       <div class="lightbox-stage" data-stage><img alt="" data-shot></div>
       <div class="lightbox-dots" data-dots></div>
@@ -232,6 +234,39 @@ export function openLightbox(sources, options = {}) {
   document.body.style.overflow = 'hidden';
   const shot = view.querySelector('[data-shot]');
   const dots = view.querySelector('[data-dots]');
+  const download = view.querySelector('[data-download]');
+  const original = view.querySelector('[data-original]');
+  function photoUrl() {
+    try {
+      const url = new URL(list[index], location.href);
+      return ['https:', 'http:', 'blob:'].includes(url.protocol) || /^data:image\//i.test(url.href) ? url.href : '';
+    } catch { return ''; }
+  }
+  download.onclick = async () => {
+    const source = photoUrl();
+    if (!source || download.disabled) return;
+    download.disabled = true;
+    try {
+      const response = await fetch(source);
+      if (!response.ok) throw new Error('Не удалось скачать фото');
+      const blob = await response.blob();
+      if (!blob.type.startsWith('image/')) throw new Error('Не удалось скачать фото');
+      const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/avif': 'avif' }[blob.type] || 'img';
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'spokum-photo.' + extension;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch {
+      if (source === photoUrl() && /^https?:/.test(source)) {
+        original.href = source;
+        original.hidden = false;
+        original.focus();
+      }
+      toast('Не удалось скачать фото', 'err');
+    } finally { download.disabled = false; }
+  };
   let scale = 1;
   let panX = 0;
   let panY = 0;
@@ -245,6 +280,8 @@ export function openLightbox(sources, options = {}) {
     panY = 0;
     apply();
     shot.src = list[index];
+    download.disabled = !photoUrl();
+    original.hidden = true;
     dots.innerHTML = list.length > 1 ? list.map((_, i) => `<i class="${i === index ? 'on' : ''}"></i>`).join('') : '';
   };
   const step = (delta) => {

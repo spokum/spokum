@@ -1,9 +1,15 @@
 import { el } from '../util.js';
+import { start3D } from './studio-3d.js?v=market6';
 
 const games = [
+  { id: 'garden', name: 'Кристальный сад 3D', rules: 'Найди пять кристаллов среди каменных стен.', art: 'garden', unit: 'кристаллов', high: true, play: (board,say,score) => start3D(board,'garden',say,score) },
+  { id: 'runner', name: 'Неоновый тоннель 3D', rules: 'Перестраивайся между дорожками и обходи препятствия.', art: 'runner', unit: 'препятствий', high: true, play: (board,say,score) => start3D(board,'runner',say,score) },
+  { id: 'slide', name: 'Квадраты', rules: 'Собери числа по порядку, сдвигая плитки в пустую клетку.', art: 'pairs', unit: 'ходов', play: slide },
+  { id: 'sequence', name: 'Эхо', rules: 'Повтори последовательность, которая растёт с каждым раундом.', art: 'lights', unit: 'раундов', high: true, play: sequence },
+  { id: 'reaction', name: 'Маяк', rules: 'Нажми сразу после смены сигнала.', art: 'orbit', unit: 'мс', play: reaction },
   { id: 'pairs', name: 'Пары', rules: 'Найди 8 пар за минимум ходов.', art: 'pairs', unit: 'ходов', play: pairs },
   { id: 'lights', name: 'Светлячки', rules: 'Погаси все клетки. Нажатие меняет свет в соседних клетках.', art: 'lights', unit: 'ходов', play: lights },
-  { id: 'orbit', name: 'Орбита', rules: 'Останови метку в зелёной зоне пять раз подряд.', art: 'orbit', unit: 'попаданий', play: orbit }
+  { id: 'orbit', name: 'Орбита', rules: 'Останови метку в зелёной зоне пять раз подряд.', art: 'orbit', unit: 'попаданий', high: true, play: orbit }
 ];
 
 function shuffle(items) {
@@ -21,7 +27,7 @@ function best(id, game) {
 }
 function record(id, game, score) {
   const previous = best(id, game);
-  if (!score || (previous && (game === 'orbit' ? score <= previous : score >= previous))) return;
+  if (!score || (previous && (games.find(({id}) => id === game)?.high ? score <= previous : score >= previous))) return;
   try { localStorage.setItem(scoreKey(id, game), String(score)); } catch {}
 }
 
@@ -42,7 +48,7 @@ export function render(root, user) {
   };
   function start(game) {
     root.innerHTML = `<div class="topbar"><div><h1>${game.name}</h1></div><button class="btn" type="button" data-catalog>К играм</button></div>
-      <section class="recode-game-room" aria-label="${game.name}">
+      <section class="recode-game-room" data-game="${game.id}" aria-label="${game.name}">
         <p>${game.rules}</p><div data-board></div>
         <p data-status role="status"></p><button class="btn" type="button" data-restart>Начать заново</button>
       </section>`;
@@ -182,4 +188,125 @@ function orbit(board, say, finish) {
   function recordResult() { trigger.textContent = 'Играть снова'; }
   paintTarget();
   board.append(play);
+}
+
+function slide(board, say, finish) {
+  const size = 3;
+  const tiles = Array.from({length: 9}, (_, i) => (i + 1) % 9);
+  let empty = 8, moves = 0, solved = false;
+  function neighbors(i) {
+    return tiles.map((_,j)=>j).filter(j=>Math.abs(i % size - j % size) + Math.abs(Math.floor(i/size) - Math.floor(j/size)) === 1);
+  }
+  function move(i) { [tiles[i], tiles[empty]] = [0, tiles[i]]; empty = i; }
+  let previous = -1;
+  for (let step=0; step<25; step++) {
+    const choices = neighbors(empty).filter(i=>i!==previous);
+    previous=empty;
+    move(choices[Math.floor(Math.random()*choices.length)]);
+  }
+  const grid = el('<div class="recode-puzzle slide-grid" aria-label="Поле пятнашек"></div>');
+  const buttons = tiles.map((_, i) => {
+    const button = el('<button type="button"></button>');
+    button.onclick = () => {
+      if (solved || !neighbors(empty).includes(i)) return;
+      move(i);
+      moves++;
+      solved = tiles.every((value,j)=>value===(j+1)%9);
+      paint();
+      if (solved) finish(moves);
+    };
+    grid.append(button);
+    return button;
+  });
+  function paint() {
+    buttons.forEach((button,i)=>{
+      button.textContent=tiles[i] || '';
+      button.disabled=solved || !tiles[i];
+      button.setAttribute('aria-label', tiles[i] ? 'Плитка '+tiles[i] : 'Пустая клетка');
+    });
+    say(solved ? 'Порядок восстановлен. Ходов: '+moves : 'Ходов: '+moves);
+  }
+  board.append(grid);
+  paint();
+}
+
+function sequence(board, say, finish) {
+  const group = el('<div class="recode-puzzle echo-grid" aria-label="Кнопки последовательности"></div>');
+  const start = el('<button class="btn btn-primary" type="button">Начать раунд</button>');
+  const values = ['▲','●','◆','✦'];
+  const keys = values.map((value,i)=>el(`<button type="button" disabled data-echo="${i}">${value}</button>`));
+  group.append(...keys);
+  board.append(group,start);
+  let order=[], guess=0, accepting=false;
+  const pause = (time)=>new Promise(resolve=>setTimeout(resolve,time));
+  async function show() {
+    accepting=false;
+    start.disabled=true;
+    keys.forEach(key=>key.disabled=true);
+    say('Запомните последовательность.');
+    for(const i of order){
+      if(!board.isConnected)return;
+      keys[i].classList.add('flash');
+      say('Сигнал: '+values[i]);
+      await pause(390);
+      keys[i].classList.remove('flash');
+      await pause(140);
+    }
+    if(!board.isConnected)return;
+    guess=0;
+    accepting=true;
+    keys.forEach(key=>key.disabled=false);
+    say('Повторите последовательность.');
+  }
+  start.onclick=()=>{order.push(Math.floor(Math.random()*4));show();};
+  keys.forEach((key,i)=>key.onclick=()=>{
+    if(!accepting)return;
+    if(order[guess]!==i){
+      say('Ошибка. Завершено раундов: '+(order.length-1));
+      order=[];
+      accepting=false;
+      start.disabled=false;
+      keys.forEach(item=>item.disabled=true);
+      return;
+    }
+    if(++guess===order.length){
+      finish(order.length);
+      say('Верно. Завершено раундов: '+order.length);
+      accepting=false;
+      start.disabled=false;
+      keys.forEach(item=>item.disabled=true);
+    }
+  });
+  say('Начните первый раунд.');
+}
+
+function reaction(board,say,finish) {
+  const button=el('<button class="btn beacon-target" type="button">Начать</button>');
+  let waiting=false, signal=0, timer;
+  button.onclick=()=>{
+    if(signal) {
+      const ms=Math.max(1,Math.round(performance.now()-signal));
+      signal=0;
+      button.dataset.lit='false';
+      say('Время реакции: '+ms+' мс');
+      finish(ms);
+      button.textContent='Ещё раз';
+    } else if(waiting) {
+      waiting=false;
+      clearTimeout(timer);
+      say('Рано. Дождитесь сигнала.');
+      button.textContent='Ещё раз';
+    } else {
+      waiting=true;
+      button.textContent='Ждите';
+      timer=setTimeout(()=>{
+        if(!board.isConnected)return;
+        waiting=false;
+        signal=performance.now();
+        button.dataset.lit='true';
+        button.textContent='Сейчас!';
+      },1100+Math.random()*2400);
+    }
+  };
+  board.append(button);
 }

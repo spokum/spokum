@@ -3,7 +3,7 @@ import { el, esc, plural } from './util.js';
 import { icon, logoMark, setLogoSource, solidIcon } from './icons.js';
 import { toast, openSheet } from './ui.js';
 import { renderAuth } from './views/auth.js';
-import { buildStudio, openStudioAppearance, updateStudioAccount, wantsStudio } from './studio.js?v=recode5';
+import { buildStudio, openStudioAppearance, updateStudioAccount, wantsStudio } from './studio.js?v=market6';
 import { isStudioQuiet } from './studio-mode.js';
 
 const TABS = [
@@ -18,10 +18,11 @@ const TABS = [
 const views = {
   feed: () => import('./views/feed.js?v=recode5'),
   videos: () => import('./views/videos.js?v=recode5'),
-  chats: () => import('./views/chats.js?v=recode5'),
+  chats: () => import('./views/chats.js?v=market6'),
   games: () => import('./views/games.js?v=studio2'),
   settings: () => import('./views/settings.js?v=recode5'),
-  profile: () => import('./views/profile.js?v=recode5')
+  profile: () => import('./views/profile.js?v=market6'),
+  market: () => import('./views/studio-market.js?v=market6')
 };
 
 const root = document.getElementById('app');
@@ -216,7 +217,7 @@ function guardHistory() {
     }
     if (window.SpokumHost || Date.now() - leaveHint > 2500) {
       leaveHint = Date.now();
-      import('./ui.js?v=20261123').then(({ toast }) => toast('Ещё раз назад, чтобы выйти')).catch(() => {});
+      import('./ui.js?v=market6').then(({ toast }) => toast('Ещё раз назад, чтобы выйти')).catch(() => {});
       try {
         history.pushState({ spokum: 'guard' }, '');
       } catch {}
@@ -544,6 +545,7 @@ export async function refreshUser() {
 
 async function openTab(tab) {
   if (!Object.hasOwn(views, tab) || !shell?.isConnected) return;
+  if (tab === 'market' && !shell.classList.contains('studio')) tab = 'feed';
   state.tab = tab;
   window.__spokum = { openTab };
   const frame = shell;
@@ -553,7 +555,7 @@ async function openTab(tab) {
   if (studio) {
     host.innerHTML = '<p class="muted" role="status">Загрузка…</p>';
     main.replaceChildren(host);
-    frame.querySelector('[data-location]').textContent = TABS.find(([key]) => key === tab)?.[1] || '';
+    frame.querySelector('[data-location]').textContent = TABS.find(([key]) => key === tab)?.[1] || (tab === 'market' ? 'Маркет' : '');
     frame.querySelector('[data-studio-action="more"]').classList.toggle('active', ['settings', 'videos'].includes(tab));
     window.scrollTo({ top: 0 });
     for (const button of frame.querySelectorAll('[data-tab]')) {
@@ -573,7 +575,7 @@ async function openTab(tab) {
   window.scrollTo({ top: 0 });
   host.innerHTML = '';
   try {
-    const module = await (studio && tab === 'games' ? import('./views/studio-games.js?v=recode5') : views[tab]());
+    const module = await (studio && tab === 'games' ? import('./views/studio-games.js?v=market6') : views[tab]());
     if (!host.isConnected || state.tab !== tab) return;
     await module.render(host, state.user);
     if (tab === 'settings' && canUseStudio() && host.isConnected && state.tab === tab) {
@@ -659,11 +661,12 @@ document.addEventListener('click', (event) => {
 }, true);
 
 document.addEventListener('click', async (event) => {
-  const shot = event.target.closest?.('.status-icon, .zoomable, .post-image img, .album-shot');
+  const photo = event.target.closest?.('.chat-photo-button');
+  const shot = photo?.querySelector('img') || event.target.closest?.('.status-icon, .zoomable, .post-image img, .album-shot');
   if (!shot || !shot.src) return;
   event.preventDefault();
   event.stopPropagation();
-  const { openLightbox } = await import('./ui.js?v=20261123');
+  const { openLightbox } = await import('./ui.js?v=market6');
   const group = shot.closest('[data-album]');
   if (group) {
     const all = [...group.querySelectorAll('img')].map((node) => node.dataset.full || node.src);

@@ -198,3 +198,50 @@ html[data-studio][data-studio-theme='amber'] {
 .recode-settings-tabs .btn { min-height:44px; }
 .recode-settings-tabs [aria-pressed="true"] { color:var(--accent); background:var(--accent-soft); border-color:transparent; }
 .recode .studio-settings-grid > [hidden] { display:none !important; }
+
+.studio [data-page='market'] .topbar h1 { margin:0; }
+.studio-market-grid { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(270px,.8fr); gap:16px; }
+.market-pane { padding:16px; background:var(--surface); border:1px solid var(--line); border-radius:14px; min-width:0; }
+.market-pane > h2 { margin:0 0 12px; font-size:19px; }
+.market-pane form label { font-size:14px; font-weight:600; }
+.market-list { display:grid; margin-top:12px; }
+.market-lot { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; padding:12px 0; border-top:1px solid var(--line); }
+.market-lot > div { grid-row:span 2; overflow-wrap:anywhere; }
+.market-lot small { display:block; margin-top:4px; color:var(--muted); }
+.market-lot > span { text-align:right; font-size:13px; }
+.market-lot button { min-height:40px; }
+.recode-profile-gifts { margin-top:10px; flex-wrap:wrap; justify-content:center; }
+.recode-profile-gifts [data-profile-gifts] { margin-top:0; }
+.studio-gift-image { object-fit:contain; flex:none; }
+.studio-new-shop .gift-card { font-size:13px; gap:5px; }
+.studio-new-shop .gift-card > img { max-width:100%; }
+.studio-new-shop .gift-card:disabled { opacity:.58; }
+.studio-upgrade-window { position:relative; overflow:hidden; background:var(--bg); border-radius:10px; }
+.studio-upgrade-window::after { content:''; position:absolute; inset:3px auto 3px 50%; width:78px; border:2px solid var(--accent); transform:translateX(-50%); pointer-events:none; border-radius:6px; }
+.studio-upgrade-track { position:relative; display:flex; width:max-content; gap:8px; padding:5px; }
+.studio-upgrade-track > span { width:80px; display:grid; justify-items:center; align-items:start; text-align:center; font-size:12px; }
+.studio-upgrade-track .landed { background:var(--surface); border-radius:6px; }
+.chat-photo-button { display:block; padding:0; border-radius:8px; cursor:zoom-in; text-align:left; }
+.lightbox-top [hidden] { display:none !important; }
+.chat-tg-send[aria-busy='true'] { opacity:.55; pointer-events:none; }
+.recode-game-room:is([data-game='garden'],[data-game='runner']) > [data-board] { width:min(100%,760px); }
+.game3d { display:grid; gap:10px; justify-items:center; }
+.game3d canvas { width:100%; aspect-ratio:16/10; display:block; border-radius:10px; background:#26413e; }
+.game3d-controls { display:grid; grid-auto-flow:column; gap:6px; }
+.game3d-controls button { min-width:46px; min-height:46px; touch-action:none; }
+.slide-grid { grid-template-columns:repeat(3,1fr); }
+.echo-grid { grid-template-columns:repeat(2,1fr); margin-bottom:12px; }
+.echo-grid button.flash, .beacon-target[data-lit='true'] { background:#11664b; color:#fff; opacity:1; }
+.beacon-target { width:100%; min-height:118px; background:var(--surface-2); }
+.art-garden { background:#6b978b; grid-template-columns:repeat(2,32px); }
+.art-garden i { height:26px; background:#d2dfb6; }
+.art-garden i:nth-child(2) { background:#f6cb64; transform:rotate(15deg); }
+.art-runner { background:#25394f; grid-template-columns:repeat(3,12px); transform:none; }
+.art-runner i { height:55px; background:#90c7dc; }
+.art-runner i:nth-child(2) { background:#5de7d2; }
+.art-runner i:last-child { display:none; }
+@media (max-width:980px) { .studio-market-grid { grid-template-columns:1fr; } }
+@media (max-width:760px) {
+  .recode-chrome .studio-nav { grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .recode-chrome .studio-tab { font-size:clamp(9px,2.4vw,11px); }
+}

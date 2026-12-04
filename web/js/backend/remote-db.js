@@ -1370,10 +1370,10 @@ export async function createBackend(url, key) {
         .select(`*, author:profiles!messages_author_id_fkey(${AUTHOR_FIELDS})`)
         .eq('chat_id', chatId)
         .eq('removed', false)
-        .order('id', { ascending: true })
+        .order('id', { ascending: false })
         .limit(200);
       guard(error);
-      return { messages: (data || []).map((row) => shapeMessage(row)) };
+      return { messages: (data || []).reverse().map((row) => shapeMessage(row)) };
     },
 
     async sendMessage(chatId, payload) {
@@ -1386,6 +1386,13 @@ export async function createBackend(url, key) {
         media: payload.media || null,
         duration: payload.duration || 0
       };
+      if (payload.clientNonce) msgPayload.client_nonce = payload.clientNonce;
+      const fields = `*, author:profiles!messages_author_id_fkey(${AUTHOR_FIELDS})`;
+      if (payload.clientNonce && payload.retryNonce) {
+        const prior = await sb.from('messages').select(fields).eq('author_id', me).eq('chat_id', chatId)
+          .eq('client_nonce', payload.clientNonce).maybeSingle();
+        if (prior.data) return { message: shapeMessage(prior.data) };
+      }
       if (payload.replyToId) msgPayload.reply_to_id = payload.replyToId;
       if (msgPayload.kind === 'text') {
         const approval = await moderationToken(sb, msgPayload.body, 'message');
@@ -1396,8 +1403,16 @@ export async function createBackend(url, key) {
         .insert(msgPayload)
         .select(`*, author:profiles!messages_author_id_fkey(${AUTHOR_FIELDS})`)
         .single();
+      if (error?.code === '23505' && payload.clientNonce) {
+        const prior = await sb.from('messages').select(fields).eq('author_id', me).eq('chat_id', chatId)
+          .eq('client_nonce', payload.clientNonce).maybeSingle();
+        if (prior.data) return { message: shapeMessage(prior.data) };
+      }
       guard(error);
-      try { await sb.rpc('bump_daily_quest', { p_quest_key: 'chat', p_amount: 1 }); await sb.rpc('add_xp', { p_amount: 3 }); } catch {}
+      void (async () => {
+        await sb.rpc('bump_daily_quest', { p_quest_key: 'chat', p_amount: 1 });
+        await sb.rpc('add_xp', { p_amount: 3 });
+      })().catch(() => {});
       return { message: shapeMessage(data) };
     },
 
@@ -1685,12 +1700,50 @@ export async function createBackend(url, key) {
           art: row.type?.art || 'spark',
           hue: row.type?.hue ?? 220,
           silverOnly: !!LOCAL_GIFT_TYPES.find((gift) => gift.id === row.type_id)?.silverOnly,
+          skin: row.studio_skin || 0,
+          serial: row.studio_serial,
+          edition: row.type?.limited_count || 0,
           note: row.note || '',
           pinned: !!row.pinned,
           createdAt: ms(row.created_at),
           from: row.from ? { username: row.from.username, displayName: row.from.display_name, avatar: row.from.avatar, hue: row.from.hue } : null
         }))
       };
+    },
+
+    async studioCatalog() {
+      const { data, error } = await sb.from('gift_types').select('id,title,price,rarity,art,hue,limited_count,limited_sold').eq('season', 'studio').order('sort');
+      guard(error);
+      return data || [];
+    },
+
+    async studioBuyGift(kind_id) {
+      const { data, error } = await sb.rpc('studio_buy_gift', { kind_id });
+      guard(error);
+      return data;
+    },
+
+    async studioUpgrade(instance = null) {
+      const { data, error } = await sb.rpc('studio_upgrade', { instance });
+      guard(error);
+      return data;
+    },
+
+    async studioMarketData() {
+      const { data, error } = await sb.rpc('studio_market_data');
+      guard(error);
+      return data;
+    },
+
+    async studioMarketCreate(fields) {
+      const { data, error } = await sb.rpc('studio_market_create', fields);
+      guard(error);
+      return data;
+    },
+
+    async studioMarketResolve(lot_id, purchase) {
+      const { error } = await sb.rpc('studio_market_resolve', { lot_id, purchase });
+      guard(error);
     },
 
     async buyGift(typeId, userId, note) {

@@ -65,14 +65,15 @@ export function updateStudioAccount(frame, user) {
   frame.querySelector('.studio-balance strong').textContent = Number(user.coins || 0).toLocaleString('ru-RU');
 }
 
-const primary = ['feed', 'chats', 'games', 'profile'];
+const primary = ['feed', 'chats', 'games', 'market', 'profile'];
 
 function collectionActions(user, openTab, changeLayout) {
   return {
     search: async () => (await import('./views/search.js?v=recode5')).openSearch(),
     notifications: async () => (await import('./views/notifications.js?v=recode5')).openNotifications(),
-    gifts: async () => (await import('./views/gifts.js?v=recode5')).openMyGifts(user.id, true),
-    wallet: async () => (await import('./views/gifts.js?v=recode5')).openWallet(),
+    gifts: async () => (await import('./views/gifts.js?v=market6')).openMyGifts(user.id, true),
+    shop: async () => (await import('./views/studio-gifts.js?v=market6')).openStudioShop(),
+    wallet: async () => (await import('./views/gifts.js?v=market6')).openWallet(),
     bookmarks: async () => (await import('./views/bookmarks.js?v=20261123')).openBookmarks(),
     journal: async () => (await import('./views/journal.js?v=20261123')).openJournalHistory(),
     appearance: () => openStudioAppearance(user, changeLayout, true),
@@ -101,7 +102,7 @@ function actionButton(id, label) {
 export function buildStudio(user, tabs, openTab, changeLayout) {
   setTheme(user);
   const nav = primary.map((destination) => {
-    const [key, label, glyph] = tabs.find(([tab]) => tab === destination);
+    const [key, label, glyph] = tabs.find(([tab]) => tab === destination) || ['market','Маркет','market'];
     return `<button class="studio-tab" type="button" data-tab="${key}">${icon(glyph, 20)}<span>${label}</span></button>`;
   }).join('');
   const frame = el(`<div class="studio recode">
@@ -120,6 +121,7 @@ export function buildStudio(user, tabs, openTab, changeLayout) {
         <div class="studio-tools">
           <button type="button" data-studio-action="search" aria-label="Поиск">${icon('search', 20)}</button>
           <button type="button" data-studio-action="notifications" data-bell aria-label="Уведомления">${icon('bell', 20)}</button>
+          <button type="button" data-studio-action="shop" aria-label="Купить себе подарок" title="Купить себе подарок">${icon('gift', 20)}</button>
           <button type="button" data-studio-action="appearance" aria-label="Оформление">${icon('sun', 20)}</button>
         </div>
       </header>
@@ -129,8 +131,8 @@ export function buildStudio(user, tabs, openTab, changeLayout) {
           <div class="recode-personal">
             <h2>Под рукой</h2>
             ${actionButton('bookmarks', 'Закладки')}
+            ${actionButton('shop', 'Купить себе подарок')}
             ${actionButton('gifts', 'Мои подарки')}
-            ${actionButton('journal', 'Дневник настроения')}
             <button type="button" class="studio-balance recode-action" data-studio-action="wallet"><span>Кошелёк</span><strong></strong></button>
           </div>
           <div class="recode-quiet">
@@ -161,7 +163,8 @@ export function buildStudio(user, tabs, openTab, changeLayout) {
   actions.more = () => {
     const body = el(`<div class="recode-menu">
       ${actionButton('videos', 'Видео')}
-      ${actionButton('gifts', 'Мои подарки')}
+      ${actionButton('shop', 'Купить себе подарок')}
+            ${actionButton('gifts', 'Мои подарки')}
       ${actionButton('wallet', 'Кошелёк')}
       ${actionButton('bookmarks', 'Закладки')}
       ${actionButton('journal', 'Дневник настроения')}
