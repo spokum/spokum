@@ -3,6 +3,23 @@ import { icon, solidIcon } from './icons.js';
 import { isPremium, state, rankName } from './store.js';
 
 let toastHost;
+let premiumExpiryTimer;
+let nextPremiumExpiry = Infinity;
+
+function schedulePremiumExpiry(until) {
+  if (until >= nextPremiumExpiry) return;
+  nextPremiumExpiry = until;
+  clearTimeout(premiumExpiryTimer);
+  premiumExpiryTimer = setTimeout(() => {
+    nextPremiumExpiry = Infinity;
+    const now = Date.now();
+    for (const decoration of document.querySelectorAll('[data-premium-expiry]')) {
+      const expiry = Number(decoration.dataset.premiumExpiry);
+      if (expiry <= now) decoration.remove();
+      else schedulePremiumExpiry(expiry);
+    }
+  }, Math.min(Math.max(0, until - Date.now()), 2147483647));
+}
 
 export function toast(message, kind = '') {
   if (state.quiet && kind !== 'err') return;
@@ -47,19 +64,26 @@ export function bannerStyle(user) {
 }
 
 export function bannerPins(user) {
-  const pins = Array.isArray(user?.pins) ? user.pins : [];
-  return pins
-    .map((pin) => `<img class="banner-pin" src="${esc(pin.image)}" alt="" style="left:${Number(pin.x) || 50}%;top:${Number(pin.y) || 50}%">`)
+  if (!isPremium(user) || !Array.isArray(user.pins) || !user.pins.length) return '';
+  const expiry = Number(user.premiumUntil);
+  schedulePremiumExpiry(expiry);
+  return user.pins
+    .map((pin) => `<img class="banner-pin" data-premium-expiry="${expiry}" src="${esc(pin.image)}" alt="" style="left:${Number(pin.x) || 50}%;top:${Number(pin.y) || 50}%">`)
     .join('');
 }
 
 export function badges(user) {
   if (!user) return '';
   const items = [];
-  if (user.statusIcon) {
-    items.push(`<img class="status-icon" src="${esc(user.statusIcon)}" alt="" title="Статус ${esc(user.displayName || user.username || '')}" data-caption="Статус ${esc(user.displayName || user.username || '')}">`);
+  const premium = isPremium(user);
+  if (premium) {
+    const expiry = Number(user.premiumUntil);
+    schedulePremiumExpiry(expiry);
+    if (user.statusIcon) {
+      items.push(`<img class="status-icon" data-premium-expiry="${expiry}" src="${esc(user.statusIcon)}" alt="" title="Статус ${esc(user.displayName || user.username || '')}" data-caption="Статус ${esc(user.displayName || user.username || '')}">`);
+    }
+    items.push(badgeButton('badge-premium', solidIcon('crown', 12), 'СпокУм Премиум', expiry));
   }
-  if (isPremium(user)) items.push(badgeButton('badge-premium', solidIcon('crown', 12), 'СпокУм Премиум'));
   if (user.isVerified) items.push(badgeButton('badge-verified', icon('verified', 12, 2.4), 'Пользователь верифицирован'));
   if (user.isModerator) items.push(badgeButton('badge-mod', solidIcon('shield', 12), rankName(user) + ' СпокУма'));
   if (user.isDeveloper) items.push(badgeButton('badge-dev', solidIcon('hammer', 12), 'Разработчик СпокУма'));
@@ -71,8 +95,9 @@ export function badges(user) {
   return items.length ? `<span class="badges">${items.join('')}</span>` : '';
 }
 
-function badgeButton(className, glyph, label) {
-  return `<span role="button" tabindex="0" class="badge-icon ${className}" data-badge="${esc(label)}" title="${esc(label)}" aria-label="${esc(label)}">${glyph}</span>`;
+function badgeButton(className, glyph, label, expiry) {
+  const expiryAttr = expiry ? ` data-premium-expiry="${expiry}"` : '';
+  return `<span role="button" tabindex="0" class="badge-icon ${className}"${expiryAttr} data-badge="${esc(label)}" title="${esc(label)}" aria-label="${esc(label)}">${glyph}</span>`;
 }
 
 export function nameLine(user, extra = '') {
