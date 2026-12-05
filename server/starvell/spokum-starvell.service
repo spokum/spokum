@@ -1,0 +1,16 @@
+[Unit]
+Description=Spokum Starvell Premium fulfillment
+Wants=network-online.target
+Requires=docker.service
+After=network-online.target docker.service
+ConditionPathExists=/etc/spokum/starvell.env
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/docker run --rm --name spokum-starvell --user 1000:1000 --read-only --cap-drop=ALL --security-opt no-new-privileges --memory=192m --env-file=/etc/spokum/starvell.env --mount type=bind,src=/opt/spokum/starvell,dst=/app,readonly node:22-alpine node /app/starvell-bot.mjs
+ExecStop=/usr/bin/docker stop -t 10 spokum-starvell
+Restart=on-failure
+RestartSec=30s
+
+[Install]
+WantedBy=multi-user.target
