@@ -48,16 +48,16 @@ function identity(value) {
   return id(value?.id ?? value?.userId ?? value?.profileId ?? value?.publicId);
 }
 
-async function request(url, options, label) {
+async function request(url, options, label, expectJson = true) {
   const response = await fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error(label + ' HTTP ' + response.status);
-  if (response.status === 204) return null;
+  if (!expectJson || response.status === 204) return null;
   try { return await response.json(); } catch { throw new Error(label + ' вернул ответ без JSON'); }
 }
 
 const nextMessageCall = new Map();
 
-async function star(path, body) {
+async function star(path, body, expectJson = true) {
   if (path === '/messages/list-v2' || path === '/messages/send') {
     const now = Date.now();
     const scheduled = Math.max(now, nextMessageCall.get(path) || 0);
@@ -68,7 +68,7 @@ async function star(path, body) {
     method: body === undefined ? 'GET' : 'POST',
     headers: { Cookie: 'session=' + sellerSession, Accept: 'application/json', 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body)
-  }, 'Starvell ' + path.replace(/\/[^/]+$/, '/…'));
+  }, 'Starvell ' + path.replace(/\/[^/]+$/, '/…'), expectJson);
 }
 
 function db(action, input = {}) {
@@ -112,7 +112,7 @@ async function buyerChat(buyer, seller) {
   return ids.length === 1 ? ids[0] : '';
 }
 
-async function loadOrder(key) {
+async function loadOrder(key, { resolveChat = true } = {}) {
   const order = record(await star('/orders/' + pathId(key)), 'order');
   if (!order || orderId(order) !== key) throw new Error('Не удалось сверить ID заказа Starvell.');
   const seller = id(order.sellerId ?? order.sellerUserId) || identity(order.seller);
@@ -132,8 +132,13 @@ async function loadOrder(key) {
   const eligible = status === 'CREATED' && paid && seller === sellerId && !!buyer && buyer !== seller &&
     panel.has(offer) && Number.isInteger(quantity) && quantity > 0 &&
     Number.isInteger(days) && days > 0 && days <= 365 && opened >= acceptedFrom && opened <= Date.now() + 30000;
-  const chat = eligible ? (directChat || await buyerChat(buyer, seller)) : '';
-  return { order_id:key, offer_id:offer, buyer_id:buyer, chat_id:chat, days, opened_at: Number.isFinite(opened) ? new Date(opened).toISOString() : '', status, valid: eligible && !!chat };
+  const chat = eligible && resolveChat ? (directChat || await buyerChat(buyer, seller)) : '';
+  const sellerCompleted = order.isSellerCompleted === true || Number.isFinite(stamp(order.sellerCompletedAt));
+  return {
+    order_id: key, offer_id: offer, buyer_id: buyer, seller_id: seller, chat_id: chat, days,
+    opened_at: Number.isFinite(opened) ? new Date(opened).toISOString() : '',
+    status, eligible, seller_completed: sellerCompleted, valid: eligible && !!chat
+  };
 }
 
 function message(row) {
@@ -164,6 +169,25 @@ function sameOrder(item, order) {
     item.chat_id === order.chat_id && item.days === order.days;
 }
 
+async function completeOrder(item) {
+  const order = await loadOrder(item.order_id, { resolveChat: false });
+  if (order.seller_id !== sellerId || order.buyer_id !== item.buyer_id || order.offer_id !== item.offer_id) {
+    throw new Error('Не удалось сверить участников и лот для отметки выполнения.');
+  }
+  if (!order.seller_completed && !['COMPLETED', 'REFUND', 'FAILED'].includes(order.status)) {
+    if (!order.eligible || order.days !== item.days) {
+      throw new Error('Заказ не подходит для отметки выполнения.');
+    }
+    await star('/orders/' + pathId(item.order_id) + '/mark-seller-completed', {}, false);
+  }
+  return change(item, 'finish_completion');
+}
+
+async function recordDelivery(item, messageId) {
+  const updated = await change(item, 'delivered', { message_id: messageId });
+  if (updated?.completion_pending) await completeOrder(updated);
+}
+
 async function deliver(item) {
   const { text, queued_at: queuedAt, reply_to: replyTo } = item.pending;
   // Reconcile an earlier send before retrying an ambiguous network result.
@@ -171,7 +195,7 @@ async function deliver(item) {
     const confirmed = (await messages(item)).find((entry) => entry.author === sellerId &&
       entry.at >= stamp(item.pending.attempt_at) - 5000 && entry.at >= stamp(queuedAt) - 5000 &&
       entry.text === text && (!replyTo || !entry.replyTo || entry.replyTo === replyTo));
-    if (confirmed) return change(item, 'delivered', {message_id: confirmed.id});
+    if (confirmed) return recordDelivery(item, confirmed.id);
   }
   const attempt = await change(item, 'start_delivery');
   if (!attempt) return;
@@ -180,7 +204,7 @@ async function deliver(item) {
   }), 'message');
   const sent = message(reply);
   if (sent.id && sent.author === sellerId && sent.text === text) {
-    await change(attempt, 'delivered', { message_id: sent.id });
+    await recordDelivery(attempt, sent.id);
   }
 }
 
@@ -190,7 +214,11 @@ async function advance(item, action, input) {
 }
 
 async function handle(item) {
-  if (item.stage === 'granted') return item.pending ? deliver(item) : undefined;
+  if (item.stage === 'granted') {
+    if (item.pending) return deliver(item);
+    if (item.completion_pending) return completeOrder(item);
+    return;
+  }
   const order = await loadOrder(item.order_id);
   if (['COMPLETED', 'REFUND', 'FAILED'].includes(order.status)) return change(item, 'close');
   if (!sameOrder(item, order)) return;
