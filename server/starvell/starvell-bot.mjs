@@ -73,7 +73,7 @@ function db(action, input = {}) {
 
 async function authenticate() {
   const me = record(await star('/profiles/me'), 'profile');
-  if (me?.isImitated || identity(me) !== sellerId) throw new Error('Сессия не соответствует профилю продавца.');
+  if (me?.isImitated || identity(me?.user ?? me) !== sellerId) throw new Error('Сессия не соответствует профилю продавца.');
 }
 
 const pathId = encodeURIComponent;
