@@ -82,12 +82,34 @@ const stamp = (value) => typeof value === 'number'
   ? (value > 1e11 ? value : value * 1000)
   : Date.parse(value || '');
 
+let openChatCache = [];
+let openChatTime = 0;
+async function buyerChat(buyer, seller) {
+  if (!buyer || seller !== sellerId || buyer === seller) return '';
+  if (Date.now() - openChatTime >= 20000) {
+    const open = [];
+    for (let offset = 0; offset <= 600; offset += 50) {
+      const page = rows(await star('/chats/list-open-order', { limit: 50, offset }), 'chats');
+      open.push(...page);
+      if (page.length < 50) break;
+    }
+    openChatCache = open;
+    openChatTime = Date.now();
+  }
+  const matches = openChatCache.filter((chat) => {
+    const members = Array.isArray(chat.participants) ? chat.participants.map(identity) : [];
+    return members.length === 2 && members.includes(seller) && members.includes(buyer);
+  });
+  const ids = [...new Set(matches.map((chat) => id(chat.id ?? chat.chatId)).filter(Boolean))];
+  return ids.length === 1 ? ids[0] : '';
+}
+
 async function loadOrder(key) {
   const order = record(await star('/orders/' + pathId(key)), 'order');
   if (!order || orderId(order) !== key) throw new Error('Не удалось сверить ID заказа Starvell.');
   const seller = id(order.sellerId ?? order.sellerUserId) || identity(order.seller);
   const buyer = id(order.buyerId ?? order.buyerUserId) || identity(order.buyer);
-  const chat = id(order.chatId ?? order.chatPublicId) || identity(order.chat);
+  const directChat = id(order.chatId ?? order.chatPublicId) || identity(order.chat);
   const offer = id(order.offerPublicId ?? order.offerId ?? order.offerSnapshot?.offerPublicId ??
     order.offer?.publicId ?? order.offer?.id);
   const status = String(order.status || '').toUpperCase();
@@ -99,10 +121,11 @@ async function loadOrder(key) {
   // A contradictory payment state takes precedence over a historical paidAt.
   const paid = paymentStatus ? ['PAID', 'SUCCEEDED', 'CAPTURED'].includes(paymentStatus)
     : Number.isFinite(paidTime) || (createdIsPaid && status === 'CREATED');
-  const valid = status === 'CREATED' && paid && seller === sellerId && !!buyer && buyer !== seller &&
-    !!chat && panel.has(offer) && Number.isInteger(quantity) && quantity > 0 &&
+  const eligible = status === 'CREATED' && paid && seller === sellerId && !!buyer && buyer !== seller &&
+    panel.has(offer) && Number.isInteger(quantity) && quantity > 0 &&
     Number.isInteger(days) && days > 0 && days <= 365 && opened >= acceptedFrom && opened <= Date.now() + 30000;
-  return { order_id:key, offer_id:offer, buyer_id:buyer, chat_id:chat, days, opened_at: Number.isFinite(opened) ? new Date(opened).toISOString() : '', status, valid };
+  const chat = eligible ? (directChat || await buyerChat(buyer, seller)) : '';
+  return { order_id:key, offer_id:offer, buyer_id:buyer, chat_id:chat, days, opened_at: Number.isFinite(opened) ? new Date(opened).toISOString() : '', status, valid: eligible && !!chat };
 }
 
 function message(row) {
