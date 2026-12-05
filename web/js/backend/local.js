@@ -1,4 +1,5 @@
 import { uid } from '../util.js';
+import { MESSAGE_STYLES, PREMIUM_MESSAGE_LIMIT, STANDARD_MESSAGE_LIMIT } from '../message-style.js';
 
 const KEY = 'spokum.db.v3';
 const SESSION_KEY = 'spokum.session.v3';
@@ -456,6 +457,7 @@ function shapeMessage(message) {
     chatId: message.chatId,
     kind: message.kind,
     body: message.body,
+    textStyle: message.textStyle || null,
     postId: message.postId || null,
     media: message.media,
     duration: message.duration,
@@ -1439,12 +1441,20 @@ export const local = {
     const membership = memberOf(chatId, user.id);
     const chat = state.chats.find((c) => c.id === chatId);
     if (chat.kind === 'channel' && membership.role !== 'owner' && !user.isAdmin) fail('Писать в канал может только владелец');
+    const kind = payload.kind || 'text';
+    const body = String(payload.body || '');
+    const premium = user.premiumUntil > Date.now();
+    const textStyle = kind === 'text' && MESSAGE_STYLES.has(payload.textStyle) ? payload.textStyle : null;
+    if (textStyle && !premium) fail('Стили сообщений доступны с активной подпиской Premium');
+    const limit = premium ? PREMIUM_MESSAGE_LIMIT : STANDARD_MESSAGE_LIMIT;
+    if (kind === 'text' && body.length > limit) fail(`В сообщении может быть до ${limit} символов`);
     const message = {
       id: next('messages'),
       chatId,
       authorId: user.id,
-      kind: payload.kind || 'text',
-      body: String(payload.body || '').slice(0, 4000),
+      kind,
+      body: kind === 'text' ? body : body.slice(0, STANDARD_MESSAGE_LIMIT),
+      textStyle,
       media: payload.media || null,
       duration: payload.duration || 0,
       createdAt: Date.now(),

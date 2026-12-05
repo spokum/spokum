@@ -3,6 +3,7 @@ import { el, esc, timeAgo, clockTime, durationText, debounce, plural } from '../
 import { icon } from '../icons.js';
 import { avatar, badges, toast, openSheet, emptyState, pickImage, promptSheet, confirmSheet } from '../ui.js';
 import { openProfile } from './profile.js';
+import { MESSAGE_STYLES, PREMIUM_MESSAGE_LIMIT, STANDARD_MESSAGE_LIMIT } from '../message-style.js';
 
 const EMOJI = [];
 
@@ -343,14 +344,62 @@ export async function openChat(chatId) {
   observer.observe(document.body, { childList: true, subtree: !!pane });
 
   const sendButton = view.querySelector('[data-send]');
+  const canStyle = () => api.mode !== 'remote' && isPremium(state.user);
+  const styleKey = `spokum.chatStyle.${signedIn}`;
+  let textStyle = null;
+  if (!readOnly && canStyle()) {
+    try {
+      const saved = localStorage.getItem(styleKey);
+      if (MESSAGE_STYLES.has(saved)) textStyle = saved;
+    } catch {}
+    const toolbar = el(`<div class="chat-style-toolbar">
+      <button class="btn btn-ghost btn-sm" type="button" aria-haspopup="dialog">${icon('palette', 16)}
+        <span data-style-label></span>
+      </button>
+      <span class="tiny muted" data-message-count></span>
+    </div>`);
+    const button = toolbar.querySelector('button');
+    const label = toolbar.querySelector('[data-style-label]');
+    const count = toolbar.querySelector('[data-message-count]');
+    const updateStyle = () => {
+      label.textContent = textStyle ? MESSAGE_STYLES.get(textStyle) : 'Стиль текста';
+      button.classList.toggle('chat-style-active', Boolean(textStyle));
+    };
+    updateStyle();
+    input.addEventListener('input', () => {
+      const length = input.value.length;
+      const limit = canStyle() ? PREMIUM_MESSAGE_LIMIT : STANDARD_MESSAGE_LIMIT;
+      count.textContent = length > 3500 ? `${length} / ${limit}` : '';
+      count.classList.toggle('chat-style-over-limit', length > limit);
+    });
+    button.onclick = () => {
+      if (!canStyle()) return toast('Стили текста доступны с активной подпиской Premium', 'err');
+      openMessageStyles(textStyle, (chosen) => {
+        textStyle = chosen;
+        try {
+          if (chosen) localStorage.setItem(styleKey, chosen);
+          else localStorage.removeItem(styleKey);
+        } catch {}
+        updateStyle();
+        button.focus({ preventScroll: true });
+      });
+    };
+    view.querySelector('.chat-foot').before(toolbar);
+  }
   let sending = false;
   let retry = null;
   const send = async (payload) => {
     if (sending || readOnly) return;
     if (isOffline()) return toast('Нет интернета, сообщение не уйдёт', 'err');
+    if (payload.kind === 'text') {
+      const premium = canStyle();
+      const limit = premium ? PREMIUM_MESSAGE_LIMIT : STANDARD_MESSAGE_LIMIT;
+      if (payload.body.length > limit) return toast(`В сообщении может быть до ${limit} символов`, 'err');
+      if (premium && textStyle) payload.textStyle = textStyle;
+    }
     const original = input.value;
     const reply = replyTarget;
-    const signature = JSON.stringify([payload.kind, payload.body, payload.media, reply?.id]);
+    const signature = JSON.stringify([payload.kind, payload.body, payload.media, payload.textStyle, reply?.id]);
     const nonce = retry?.signature === signature ? retry.nonce : globalThis.crypto?.randomUUID?.();
     sending = true;
     if (sendButton) {
@@ -383,6 +432,7 @@ export async function openChat(chatId) {
       if (payload.kind === 'text' && input.value === original) {
         input.value = '';
         input.style.height = '';
+        input.dispatchEvent(new Event('input'));
       }
       if (message && view.isConnected && ![...body.children].some((node) => node.dataset.msg === String(message.id))) {
         const node = bubble(message, chat, state.user?.id);
@@ -518,6 +568,32 @@ function wireReact(node, message, rows, done) {
 
 const SAFE_HOSTS = ['spokum.github.io', 'github.com', 't.me', 'telegram.org', 'youtube.com', 'youtu.be', 'vk.com', 'ok.ru', 'wikipedia.org', 'yandex.ru', 'google.com', 'rutube.ru', 'dzen.ru'];
 
+function messageStyleClass(style) {
+  if (!MESSAGE_STYLES.has(style)) return '';
+  return style === 'bold' || style === 'mono' ? `message-${style}` : `message-gradient message-${style}`;
+}
+
+function openMessageStyles(current, select) {
+  const choices = [[null, 'Обычный'], ...MESSAGE_STYLES];
+  const body = el(`<div class="chat-style-options">${choices.map(([style, label]) => {
+    const effect = messageStyleClass(style);
+    return `<button class="btn chat-style-option" type="button" data-choice="${style || ''}" aria-pressed="${style === current}">
+      <span>${esc(label)}</span>
+      <span class="chat-style-sample ${effect.includes('message-gradient') ? 'message-gradient-surface' : ''}">
+        <span class="${effect}">Привет!</span>
+      </span>
+    </button>`;
+  }).join('')}</div>`);
+  const sheet = openSheet('Стиль текста', body);
+  body.querySelector('[aria-pressed="true"]')?.focus();
+  for (const button of body.querySelectorAll('[data-choice]')) {
+    button.onclick = () => {
+      sheet.close();
+      select(button.dataset.choice || null);
+    };
+  }
+}
+
 function linkWarning(text) {
   const found = String(text || '').match(/https?:\/\/[^\s]+|(?:^|\s)[a-z0-9-]+\.(?:ru|com|net|org|io|xyz|top|info|site|online|link)(?:\/[^\s]*)?/gi);
   if (!found) return '';
@@ -540,6 +616,8 @@ function bubble(message, chat, lastAuthor) {
     return el(`<div class="bubble gift-note">${icon('gift', 15)}<span>${esc(message.body)}</span></div>`);
   }
   const showAuthor = chat.kind !== 'dm' && !mine && message.author?.id !== lastAuthor;
+  const textEffect = message.kind === 'text' ? messageStyleClass(message.textStyle) : '';
+  const gradientSurface = textEffect.includes('message-gradient') ? 'message-gradient-surface' : '';
   let inner = '';
   if (message.kind === 'sticker') {
     inner = message.media
@@ -553,7 +631,10 @@ function bubble(message, chat, lastAuthor) {
     inner = `<div class="chat-reel" data-reel><video src="${esc(message.media || '')}" playsinline muted loop preload="metadata"></video><span class="chat-reel-play">${icon('play', 22)}</span></div>${message.body ? `<div style="margin-top:6px">${esc(message.body)}</div>` : ''}`;
   } else if (message.kind === 'post') {
     inner = `<div class="chat-reel" data-reel>${message.media ? `<img src="${esc(message.media)}" alt="" loading="lazy">` : `<span class="chat-reel-play">${icon('feed', 22)}</span>`}</div>${message.body ? `<div style="margin-top:6px">${esc(message.body)}</div>` : ''}`;
-  } else inner = esc(message.body) + linkWarning(message.body);
+  } else {
+    const text = esc(message.body);
+    inner = (textEffect ? `<span class="${textEffect}">${text}</span>` : text) + linkWarning(message.body);
+  }
 
   const seen = mine && message.createdAt <= (chat.peerReadAt || 0);
   const ticks = mine ? `<span class="ticks ${seen ? 'seen' : ''}">${icon(seen ? 'check_double' : 'check', 13, 2.6)}</span>` : '';
@@ -563,7 +644,7 @@ function bubble(message, chat, lastAuthor) {
   const replyBtn = !message.removed && message.kind !== 'call' && message.kind !== 'gift' && message.kind !== 'system' ? `<button class="bubble-del" data-reply-msg title="Ответить">${icon('reply', 12)}</button>` : '';
   const replyBadge = message.replyToId ? `<div class="tiny muted" style="margin-bottom:4px;opacity:.6;border-left:2px solid var(--accent);padding-left:6px">ответ</div>` : '';
   const removedBadge = message.removed ? `<div class="tiny muted" style="font-style:italic">сообщение удалено</div>` : '';
-  const node = el(`<div class="bubble ${mine ? 'mine' : ''} ${message.kind === 'sticker' ? 'bubble-sticker' : ''}">${showAuthor ? `<div class="bubble-author">${esc(message.author?.displayName || '')}</div>` : ''}${replyBadge}${removedBadge || inner}<div class="bubble-meta">${clockTime(message.createdAt)}${ticks}${replyBtn}${delBtn}</div></div>`);
+  const node = el(`<div class="bubble ${mine ? 'mine' : ''} ${message.kind === 'sticker' ? 'bubble-sticker' : ''} ${gradientSurface}">${showAuthor ? `<div class="bubble-author">${esc(message.author?.displayName || '')}</div>` : ''}${replyBadge}${removedBadge || inner}<div class="bubble-meta">${clockTime(message.createdAt)}${ticks}${replyBtn}${delBtn}</div></div>`);
 
   const reel = node.querySelector('[data-reel]');
   if (reel) {

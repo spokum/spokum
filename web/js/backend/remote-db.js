@@ -2,6 +2,7 @@ const CLIENT_URL = 'https://esm.sh/@supabase/supabase-js@2.45.4';
 const EMAIL_DOMAIN = 'spokum.app';
 
 import { GIFT_TYPES as LOCAL_GIFT_TYPES } from './local.js?v=20261120';
+import { MESSAGE_STYLES, PREMIUM_MESSAGE_LIMIT, STANDARD_MESSAGE_LIMIT } from '../message-style.js';
 
 const ms = (value) => (value ? Date.parse(value) : 0);
 const emailFor = (username) => `${username}@${EMAIL_DOMAIN}`;
@@ -115,6 +116,7 @@ function shapeMessage(row, authors) {
     chatId: row.chat_id,
     kind: row.kind,
     body: row.body || '',
+    textStyle: row.text_style || null,
     media: row.media || null,
     duration: row.duration || 0,
     postId: row.post_id || null,
@@ -1378,14 +1380,20 @@ export async function createBackend(url, key) {
 
     async sendMessage(chatId, payload) {
       const me = requireUid();
+      const kind = payload.kind || 'text';
+      const body = String(payload.body || '');
+      if (kind === 'text' && body.length > PREMIUM_MESSAGE_LIMIT) {
+        throw new Error(`В сообщении может быть до ${PREMIUM_MESSAGE_LIMIT} символов`);
+      }
       const msgPayload = {
         chat_id: chatId,
         author_id: me,
-        kind: payload.kind || 'text',
-        body: String(payload.body || '').slice(0, 4000),
+        kind,
+        body: kind === 'text' ? body : body.slice(0, STANDARD_MESSAGE_LIMIT),
         media: payload.media || null,
         duration: payload.duration || 0
       };
+      if (kind === 'text' && MESSAGE_STYLES.has(payload.textStyle)) msgPayload.text_style = payload.textStyle;
       if (payload.clientNonce) msgPayload.client_nonce = payload.clientNonce;
       const fields = `*, author:profiles!messages_author_id_fkey(${AUTHOR_FIELDS})`;
       if (payload.clientNonce && payload.retryNonce) {

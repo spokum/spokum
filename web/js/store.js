@@ -1,5 +1,6 @@
-import { local } from './backend/local.js?v=20261123';
+import { local } from './backend/local.js?v=chatstyles1';
 import { createRemote } from './backend/remote.js';
+import { PREMIUM_MESSAGE_LIMIT, STANDARD_MESSAGE_LIMIT } from './message-style.js';
 
 let backend = local;
 
@@ -39,7 +40,7 @@ export async function initBackend() {
           console.warn('[СпокУм] Сервер недоступен — работаем в локальном режиме');
           return backend.mode; // stays 'local'
         }
-        const { createBackend } = await import('./backend/remote-db.js?v=market6');
+        const { createBackend } = await import('./backend/remote-db.js?v=chatstyles1');
         const made = await createBackend(supabaseUrl, supabaseKey);
         if (backend.mode !== 'supabase') backend = made;
         return backend.mode;
@@ -131,6 +132,9 @@ export const PREMIUM_ACCENTS = ['gold', 'rose', 'ice'];
 
 export const PREMIUM_PERKS = [
   ['crown', 'Значок премиума', 'Корона рядом с ником во всей сети'],
+  ['palette', 'Переливающийся текст', 'Три цветовых эффекта в сообщениях'],
+  ['edit', 'Стили текста', 'Полужирный и моноширинный шрифт в чатах'],
+  ['chats', 'Длинные сообщения', `До ${PREMIUM_MESSAGE_LIMIT} символов в одном сообщении вместо ${STANDARD_MESSAGE_LIMIT}`],
   ['play', 'Истории', 'Видео и фото на 24 часа, открываются по аватару'],
   ['star', 'Свои стикеры', 'Загружайте картинки и шлите их в чатах'],
   ['image', 'Пины', 'Четыре картинки по углам вашего аватара'],

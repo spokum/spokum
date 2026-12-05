@@ -18,7 +18,7 @@ const TABS = [
 const views = {
   feed: () => import('./views/feed.js?v=recode5'),
   videos: () => import('./views/videos.js?v=recode5'),
-  chats: () => import('./views/chats.js?v=market6'),
+  chats: () => import('./views/chats.js?v=chatstyles1'),
   games: () => import('./views/games.js?v=studio2'),
   settings: () => import('./views/settings.js?v=recode5'),
   profile: () => import('./views/profile.js?v=market6'),
