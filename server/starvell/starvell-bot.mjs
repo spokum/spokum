@@ -55,7 +55,15 @@ async function request(url, options, label) {
   try { return await response.json(); } catch { throw new Error(label + ' вернул ответ без JSON'); }
 }
 
-function star(path, body) {
+const nextMessageCall = new Map();
+
+async function star(path, body) {
+  if (path === '/messages/list-v2' || path === '/messages/send') {
+    const now = Date.now();
+    const scheduled = Math.max(now, nextMessageCall.get(path) || 0);
+    nextMessageCall.set(path, scheduled + 1100);
+    if (scheduled > now) await sleep(scheduled - now);
+  }
   return request('https://starvell.com/api' + path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { Cookie: 'session=' + sellerSession, Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -176,6 +184,11 @@ async function deliver(item) {
   }
 }
 
+async function advance(item, action, input) {
+  const updated = await change(item, action, input);
+  if (updated?.pending) await deliver(updated);
+}
+
 async function handle(item) {
   if (item.stage === 'granted') return item.pending ? deliver(item) : undefined;
   const order = await loadOrder(item.order_id);
@@ -189,12 +202,12 @@ async function handle(item) {
   const input = { message_id: first.id, buyer_id: item.buyer_id };
   const clean = first.text.trim();
   if (clean.toLowerCase() === '!верно') {
-    if (item.stage === 'confirm') await change(item, 'confirm', input);
+    if (item.stage === 'confirm') await advance(item, 'confirm', input);
     else await change(item, 'cursor', input);
     return;
   }
   const username = /^@?[a-zA-Z0-9_]{3,20}$/.test(clean) ? clean.replace(/^@/, '').toLowerCase() : '';
-  if (item.stage === 'username' || username) await change(item, 'username', {...input, username});
+  if (item.stage === 'username' || username) await advance(item, 'username', {...input, username});
   else await change(item, 'cursor', input);
 }
 
@@ -221,7 +234,10 @@ async function discover(known) {
         offerConfigured: panel.has(order.offer_id), hasBuyer: !!order.buyer_id,
         hasChat: !!order.chat_id, hasTimestamp: !!order.opened_at, ready: order.valid
       });
-    } else if (order.valid) await db('enroll', order);
+    } else if (order.valid) {
+      const enrolled = await db('enroll', order);
+      if (enrolled?.pending) await deliver(enrolled);
+    }
   }
   return orders.length;
 }
@@ -232,7 +248,10 @@ if (dry) {
   console.log('Starvell: открытых заказов на странице: ' + await discover(new Set()));
 } else {
   let round = 0;
-  let delay = 30000;
+  const pollMs = 5000;
+  const discoverMs = 10000;
+  let delay = pollMs;
+  let nextDiscovery = 0;
   while (true) {
     try {
       const current = await db('list');
@@ -249,11 +268,14 @@ if (dry) {
         }
         round = (round + batch) % current.length;
       }
-      await discover(new Set(current.map((item) => item.order_id)));
-      delay = 30000;
+      if (Date.now() >= nextDiscovery) {
+        await discover(new Set(current.map((item) => item.order_id)));
+        nextDiscovery = Date.now() + discoverMs;
+      }
+      delay = pollMs;
     } catch (error) {
       console.error('Starvell: пауза.', error.message);
-      delay = Math.min(delay * 2, 300000);
+      delay = Math.min(Math.max(15000, delay * 2), 300000);
     }
     await sleep(delay);
   }
